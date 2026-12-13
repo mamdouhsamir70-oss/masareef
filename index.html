@@ -237,6 +237,21 @@ body.bot-open #bottab{display:none}
 .card.cx .cxi::before{content:"▸"}[dir=rtl] .card.cx .cxi::before{content:"◂"}
 .card.cx>*:not(.cxhead){display:none!important}.cxall{display:flex;gap:6px;justify-content:flex-end;margin:0 0 8px}
 .sortbar .daterng{width:100%}.sortbar .daterng input{width:100%}
+
+.hbtns{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap;margin-inline-start:auto}
+.card>.row.between,.card>.cxhead.row{gap:8px;flex-wrap:wrap}
+.colhd{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.chd{font:inherit;font-size:12px;padding:5px 10px;border-radius:999px;border:1px solid var(--line);background:var(--soft);color:inherit;cursor:pointer}
+.chd.on{background:var(--accent);color:#fff;border-color:transparent}.chd b{font-size:10px;margin-inline-start:2px}
+.daterng{display:flex;flex-wrap:wrap;gap:8px;align-items:center;width:100%;margin:6px 0}
+.daterng .fl{display:flex;flex-direction:row;align-items:center;gap:6px;font-size:12px;flex:1;min-width:150px;margin:0}
+.daterng input{flex:1;min-width:0;padding:6px 8px;font-size:13px}
+.sortbar .daterng input{width:auto}
+
+.acts{display:flex;gap:8px;margin:10px 0 6px;flex-wrap:nowrap}
+.acts .ab{flex:1 1 0;min-width:0;padding:10px 12px;border-radius:14px;font-size:13px;font-weight:600;text-align:center;white-space:nowrap}
+.acts .exb{background:var(--soft);border:1px solid var(--line);color:inherit}
+@media(min-width:700px){.acts .ab{flex:0 0 auto;min-width:150px}}
 </style></head><body><div id="app"><header id="top"></header><div id="demo" hidden></div><main id="view"></main></div><nav id="nav"></nav><div id="toast" class="toast" hidden></div><dialog id="dlg"></dialog><div id="lock" hidden></div>
 <noscript>Cashly needs JavaScript. / كاشلي يحتاج تفعيل جافاسكربت.</noscript><script>(()=>{'use strict';
 /* ================= util ================= */
@@ -1573,11 +1588,11 @@ function totLine(sec,arr){const dc=disp(),m=v=>`<b class="num">${fmtN(v,2).repla
   if(sec==='bud'){const sp=BSP||{},lim=arr.reduce((s,c)=>s+conv(+S.budget.cats[c[0]]||0,S.set.c1,dc),0),us=arr.reduce((s,c)=>s+(sp[c[0]]||0),0);return chip(L('مجموع الحدود','Total limits'),m(lim))+chip(L('المصروف','Spent'),m(us))+chip(L('المتبقي','Remaining'),m(lim-us))}
   return''}
 function sortBar(sec,arr0){const arr=rngOf(sec,arr0),R=RNG[sec]||{},dated=['rec','goal','circ','led'].includes(sec),cur=srtMode(sec),k=SRT_DEF[sec],opts=['def'].concat(k.includes('d')?['dd','da']:[],k.includes('a')?['ad','aa']:[],k.includes('n')?['na','nd']:[]);
-  return`<div class="sortbar"><label class="srt">⇅ <select data-srt="${sec}">${opts.map(o=>`<option value="${o}" ${o===cur?'selected':''}>${SRT_LBL[o]}</option>`).join('')}</select></label><div class="tots">${totLine(sec,arr)}</div>${dated?`<div class="two daterng"><label class="fl">${L('من تاريخ','From date')}<input type="date" data-rng="${sec}" data-w="f" value="${esc(R.f||'')}"></label><label class="fl">${L('إلى تاريخ','To date')}<input type="date" data-rng="${sec}" data-w="t" value="${esc(R.t||'')}"></label></div>${R.f||R.t?`<button class="mini" data-act="rngclr" data-sec="${sec}">✕ ${L('مسح فلتر التاريخ','Clear date filter')}</button>`:''}`:''}</div>`}
+  return`<div class="sortbar"><div class="colhd">${[['n',L('الاسم','Name'),'na','nd'],['a',L('المبلغ','Amount'),'ad','aa'],['d',L('التاريخ','Date'),'dd','da']].filter(c=>k.includes(c[0])).map(([c,l,m1,m2])=>`<button type="button" class="chd ${cur===m1||cur===m2?'on':''}" data-act="srtcol" data-sec="${sec}" data-k="${c}" title="${esc(SRT_LBL[m1]+' / '+SRT_LBL[m2])}">${l} <b>${cur===m1?(c==='n'?'▲':'▼'):cur===m2?(c==='n'?'▼':'▲'):'⇅'}</b></button>`).join('')}${cur!==(sec==='tx'?'dd':'def')?`<button type="button" class="chd rs" data-act="srtcol" data-sec="${sec}" data-k="r">⟲</button>`:''}</div><div class="tots">${totLine(sec,arr)}</div>${dated?`<div class="daterng"><label class="fl">${L('من تاريخ','From date')}<input type="date" data-rng="${sec}" data-w="f" value="${esc(R.f||'')}"></label><label class="fl">${L('إلى تاريخ','To date')}<input type="date" data-rng="${sec}" data-w="t" value="${esc(R.t||'')}"></label></div>${R.f||R.t?`<button class="mini" data-act="rngclr" data-sec="${sec}">✕ ${L('مسح فلتر التاريخ','Clear date filter')}</button>`:''}`:''}</div>`}
 document.addEventListener('change',e=>{const s=e.target.closest('select[data-srt]');if(!s)return;S.set.srt=S.set.srt||{};S.set.srt[s.dataset.srt]=s.value;save();rr()});
 /* activity: sort + totals of the filtered list */
 {const act0=V.activity;V.activity=()=>{const tx0=txs,tl0=txList;let cap=[];txs=()=>srt('tx',tx0().filter(x=>(!ui.dfrom||x.date>=ui.dfrom)&&(!ui.dto||x.date<=ui.dto)));txList=(a,l)=>{cap=a;const m=srtMode('tx');if(m==='dd'||m==='da')return tl0(a,l);return a.slice(0,l).map(txRow).join('')||`<p class="mut c">${t('noTx')}</p>`};
-  try{const h=act0();const dr=`<div class="two daterng"><label class="fl">${L('من تاريخ','From date')}<input type="date" id="dfrom" value="${esc(ui.dfrom||'')}"></label><label class="fl">${L('إلى تاريخ','To date')}<input type="date" id="dto" value="${esc(ui.dto||'')}"></label></div>${ui.dfrom||ui.dto?`<button class="mini" data-act="clrdate">✕ ${L('مسح فلتر التاريخ','Clear date filter')}</button>`:''}`;return h.replace('<div id="txl">',dr+sortBar('tx',cap)+'<div id="txl">')}finally{txs=tx0;txList=tl0}}}
+  try{const h=act0();const dr=`<div class="daterng"><label class="fl">${L('من تاريخ','From date')}<input type="date" id="dfrom" value="${esc(ui.dfrom||'')}"></label><label class="fl">${L('إلى تاريخ','To date')}<input type="date" id="dto" value="${esc(ui.dto||'')}"></label></div>${ui.dfrom||ui.dto?`<button class="mini" data-act="clrdate">✕ ${L('مسح فلتر التاريخ','Clear date filter')}</button>`:''}`;return h.replace('<div id="txl">',dr+sortBar('tx',cap)+'<div id="txl">')}finally{txs=tx0;txList=tl0}}}
 /* plan-tab sections */
 {const wrapSec=(fnName,sec,get,marker,rep)=>{};}
 
@@ -1610,6 +1625,18 @@ function exSecApply(){const v=document.getElementById('view');if(!v)return;const
 
 document.addEventListener('change',e=>{const i=e.target.closest('input[data-rng]');if(!i)return;const s=i.dataset.rng;RNG[s]=RNG[s]||{};RNG[s][i.dataset.w]=i.value;rr()});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act=rngclr]');if(b){delete RNG[b.dataset.sec];rr()}});
+
+document.addEventListener('click',e=>{const el=e.target.closest('[data-act=srtcol]');if(!el)return;const s=el.dataset.sec,c=el.dataset.k,cur=srtMode(s),def=s==='tx'?'dd':'def';
+  const pair={n:['na','nd'],a:['ad','aa'],d:['dd','da']};let nm=def;if(c!=='r'){const [x,y]=pair[c];nm=cur===x?y:x}
+  S.set.srt=S.set.srt||{};S.set.srt[s]=nm;save();rr()});
+/* tidy card headers: group the buttons together */
+function hdrTidy(){const v=document.getElementById('view');if(!v)return;v.querySelectorAll('.card').forEach(sec=>{const h=sec.querySelector('h2');if(!h)return;let head=h;while(head.parentElement&&head.parentElement!==sec)head=head.parentElement;if(head===h||sec.querySelector(':scope > .acts'))return;
+  const btns=[...head.querySelectorAll('button')].filter(b=>!b.closest('h2'));if(!btns.length)return;
+  const ex=b=>b.dataset.act==='exphub'||b.dataset.act==='ledexport';btns.sort((a,b)=>(ex(a)?1:0)-(ex(b)?1:0));
+  const bar=document.createElement('div');bar.className='acts';btns.forEach(b=>{if(ex(b)){b.classList.add('exb');b.textContent='📤 '+L('تصدير','Export')}b.classList.add('ab');bar.append(b)});
+  head.querySelectorAll(':scope > span:not([class])').forEach(s=>{if(!s.children.length&&!s.textContent.trim())s.remove()});
+  head.after(bar)})}
+{const o=new MutationObserver(()=>{if(window.__ht)return;window.__ht=1;try{hdrTidy()}finally{setTimeout(()=>{window.__ht=0},0)}});const v=document.getElementById('view');if(v)o.observe(v,{childList:true})}
 boot2();
 })();
 </script></body></html>
