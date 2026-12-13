@@ -62,6 +62,55 @@ dialog.bs{margin:auto auto 0;width:min(560px,100vw);border-radius:28px 28px 0 0}
 @media print{#top,#nav,.smart,.toast,.chips,button{display:none!important}body{background:#fff}.card{box-shadow:none;break-inside:avoid}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 #view>*{animation:rise .25s ease both}@keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* ===== interaction layer ===== */
+:root{--ease:cubic-bezier(.2,.9,.3,1)}
+button,.tx,.bgt,.card{-webkit-tap-highlight-color:transparent}
+button{position:relative;overflow:hidden;transition:transform .12s var(--ease),box-shadow .2s,background .2s,filter .2s;min-height:36px}
+button:active:not(:disabled){transform:scale(.95)}
+@media(hover:hover){button:hover:not(:disabled){filter:brightness(1.04)}.card:hover{box-shadow:0 2px 4px #10231c10,0 18px 36px -18px #10231c44}.tx:hover,.bgt:hover{background:var(--soft)}}
+.card{transition:box-shadow .25s,transform .25s}
+.tx,.bgt{transition:background .2s,transform .15s var(--ease);touch-action:pan-y}
+.tx.swp{transition:none}.tx.gone{transition:transform .25s ease,opacity .25s;opacity:0}
+.rip{position:absolute;border-radius:50%;background:currentColor;opacity:.22;transform:scale(0);animation:rip .55s ease-out forwards;pointer-events:none}
+@keyframes rip{to{transform:scale(1);opacity:0}}
+.pri{box-shadow:0 8px 18px -10px var(--accent)}
+.pb i{transform-origin:left;animation:grow .8s var(--ease) both}html[dir=rtl] .pb i{transform-origin:right}
+@keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+#view>*{animation:rise .38s var(--ease) both}
+#view>*:nth-child(2){animation-delay:.05s}#view>*:nth-child(3){animation-delay:.1s}#view>*:nth-child(4){animation-delay:.15s}#view>*:nth-child(5){animation-delay:.2s}#view>*:nth-child(n+6){animation-delay:.25s}
+.tx,.bgt,.goal{animation:rise .35s var(--ease) both}
+.tx:nth-child(2),.bgt:nth-child(2){animation-delay:.04s}.tx:nth-child(3),.bgt:nth-child(3){animation-delay:.08s}.tx:nth-child(4),.bgt:nth-child(4){animation-delay:.12s}.tx:nth-child(n+5),.bgt:nth-child(n+5){animation-delay:.16s}
+dialog[open]{animation:sheetin .32s var(--ease)}dialog[open]::backdrop{animation:fade .25s ease}
+dialog.bs[open]{animation:sheetup .36s var(--ease)}
+@keyframes sheetin{from{opacity:0;transform:translateY(24px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes sheetup{from{transform:translateY(100%)}to{transform:none}}
+@keyframes fade{from{opacity:0}}
+dialog.bs::before{content:"";display:block;width:42px;height:5px;border-radius:9px;background:var(--line);margin:9px auto 0}
+dialog.drag{transition:none!important;animation:none!important}
+dialog.snap{transition:transform .25s var(--ease)}
+#nav button{transition:transform .18s var(--ease),background .25s,color .25s}#nav button span{display:inline-block;transition:transform .25s var(--ease)}
+#nav button[aria-pressed=true] span{transform:translateY(-2px) scale(1.18)}#nav button{min-height:48px}
+.addb{transition:transform .2s var(--ease),box-shadow .2s}.addb:active{transform:scale(.88) rotate(90deg)!important}
+#top{transition:box-shadow .25s,backdrop-filter .25s}#top.sc{box-shadow:0 8px 24px -14px #000a}
+.hero{transition:transform .2s var(--ease)}.hero:active{transform:scale(.985)}
+.hn{font-variant-numeric:tabular-nums}
+.toast.show{animation:toastin .35s var(--ease)}@keyframes toastin{from{opacity:0;transform:translate(-50%,16px) scale(.9)}}
+.pop{animation:pop .45s var(--ease)}@keyframes pop{0%{transform:scale(.8)}60%{transform:scale(1.08)}100%{transform:scale(1)}}
+.conf{position:fixed;top:0;width:9px;height:14px;z-index:99;pointer-events:none;border-radius:2px;animation:conf 1.6s cubic-bezier(.2,.6,.3,1) forwards}
+@keyframes conf{to{transform:translate(var(--dx),105vh) rotate(var(--rot));opacity:.9}}
+.smart:focus-within{border-color:var(--accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 18%,transparent),var(--sh);transition:box-shadow .25s,border-color .25s}
+#mic0.on,#mic.on{animation:pulse 1.1s infinite}@keyframes pulse{0%{box-shadow:0 0 0 0 #d03a3a88}100%{box-shadow:0 0 0 14px #d03a3a00}}
+.qk{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 10px;scrollbar-width:none}.qk::-webkit-scrollbar{display:none}
+.qk button{flex:0 0 auto;display:flex;align-items:center;gap:6px;border-radius:99px;padding:7px 13px;box-shadow:var(--sh)}.qk small{color:var(--mut)}
+@media(prefers-reduced-motion:reduce){.rip,.conf{display:none}}
+.botfab{position:fixed;z-index:6;inset-inline-start:14px;bottom:calc(84px + env(safe-area-inset-bottom,0px));width:50px;height:50px;border-radius:50%;padding:0;font-size:24px;background:var(--card);border:1.5px solid var(--accent);box-shadow:0 10px 24px -8px var(--accent);animation:pop .5s var(--ease)}
+.bot #bchat{max-height:48vh;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:6px 2px;margin:8px 0}
+.bm{max-width:86%;padding:9px 13px;border-radius:18px;line-height:1.6;animation:rise .25s var(--ease) both;font-size:14.5px}
+.bm.b{background:var(--soft);border-end-start-radius:5px;align-self:flex-start}.bm.u{background:var(--accent);color:#fff;border-end-end-radius:5px;align-self:flex-end}
+.bchips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none}.bchips button{flex:0 0 auto;border-radius:99px}
+.bin{display:flex;gap:8px}.bin input{flex:1;min-width:0;border:1.5px solid var(--line);border-radius:14px;padding:10px 12px;background:var(--card)}.bin input:focus{border-color:var(--accent);outline:0}.bin button{border-radius:14px;min-width:48px}
+.bot .mut{display:block;margin-top:8px}
 </style></head><body><div id="app"><header id="top"></header><div id="demo" hidden></div><main id="view"></main></div><nav id="nav"></nav><div id="toast" class="toast" hidden></div><dialog id="dlg"></dialog><div id="lock" hidden></div>
 <script>(()=>{'use strict';
 /* ================= util ================= */
@@ -89,6 +138,16 @@ payoff:['حاسبة سداد الدين','Debt payoff'],balance2:['المبلغ 
 conv:['محوّل العملات','Currency converter'],from:['من','From'],rollover:['ترحيل المتبقي من الفئات للفترة الجاية','Roll over unused category budgets'],carry:['مرحّل +{0}','carry +{0}'],
 streak:['🔥 {0} يوم ملتزم بالميزانية','🔥 {0}-day streak within budget'],
 migrate:['لقيت {0} عملية من النسخة القديمة','Found {0} records from the old version'],importOld:['استوردها','Import'],imported:['اتستوردت {0} عملية','Imported {0} records'],
+assistant:['المساعد','Assistant'],b_ph:['اسألني أو قولّي أضيف مصروف…','Ask me, or tell me to add an expense…'],b_note:['المساعد بيشتغل على جهازك بس وبيحلل بياناتك محلياً — مفيش بيانات بتتبعت لأي حد.','The assistant runs on your device only — nothing is sent anywhere.'],
+b_hi:['أهلاً! أنا مساعدك المالي 👋 اسألني عن مصروفك، ميزانيتك، سلفك، فواتيرك… أو قولّي «ضيف قهوة 25» وأسجلها.','Hi! Ask about spending, budget, IOUs, bills… or say “add coffee 25”.'],
+b_help:['أقدر أجاوبك على:\n• فاضل كام أصرف النهارده؟\n• صرفت كام على الأكل / الأسبوع ده / الشهر اللي فات؟\n• أكبر مصروف · فلوسي بتروح فين؟\n• ليّا كام عند الناس؟ · الأرصدة · الأهداف\n• الفواتير القريبة · الاشتراكات · نصائح\n• «ضيف قهوة 25» أو «خلي الميزانية 6000»','I can answer:\n• Safe to spend today?\n• How much on food / this week / last month?\n• Biggest expense · where does money go?\n• Who owes me · balances · goals\n• Upcoming bills · subscriptions · tips\n• “add coffee 25” or “set budget 6000”'],
+b_unk:['مفهمتش قصدك 🤔 جرّب صيغة تانية.','I did not get that 🤔 try rephrasing.'],b_none:['مفيش بيانات كفاية لده لسه.','Not enough data yet.'],
+b_today:['النهارده','today'],b_yday:['امبارح','yesterday'],b_week:['آخر 7 أيام','the last 7 days'],b_lastp:['الفترة اللي فاتت','the previous period'],b_period:['الفترة الحالية','this period'],
+b_total:['مصروفك {0}: {1} ({2} عملية).','Spending {0}: {1} ({2} transactions).'],b_cat:['صرفت {0} على {1}: {2}','Spent {0} on {1}: {2}'],b_merch:['{0} على «{1}»: {2} ({3} عملية)','{0} on “{1}”: {2} ({3} tx)'],
+b_inc:['دخلك {0}: {1}','Income {0}: {1}'],b_save:['والمتبقي بعد المصروف: {0}','Left after spending: {0}'],b_big:['أكبر مصروف {0}: {1} — {2}','Biggest expense {0}: {1} — {2}'],b_top:['أكتر حاجات بتصرف عليها {0}:','Top spending {0}:'],
+b_safe:['تقدر تصرف النهارده حوالي {0}. باقي من الميزانية {1} و{2} يوم.','You can spend about {0} today. {1} left in budget, {2} days to go.'],b_nobud:['لسه ما حطيتش ميزانية. قولّي «خلي الميزانية 6000».','No budget yet. Say “set budget 6000”.'],
+b_budgetSet:['تمام ✅ الميزانية بقت {0}','Done ✅ budget is now {0}'],b_adding:['فتحتلك {0} مصروف تراجعهم وتحفظهم 👇','Opened {0} draft(s) for you to review 👇'],
+b_debts:['ليّا عند الناس {0}، وعليّا {1}.','Owed to you: {0}. You owe: {1}.'],b_net:['صافي أرصدتك: {0}','Net balance: {0}'],b_bills:['فواتير قريبة:','Upcoming bills:'],b_subs:['اشتراكاتك الشهرية: {0}','Monthly subscriptions: {0}'],
 app:['مصاريفي','Masareefi'],home:['الرئيسية','Home'],activity:['العمليات','Activity'],plan:['الخطة','Plan'],more:['المزيد','More'],add:['إضافة','Add'],
 safe:['تقدر تصرف النهارده','Safe to spend today'],safeLeft:['باقي من ميزانية الفترة','left of this period budget'],daysLeft:['{0} يوم باقي','{0} days left'],
 over:['تجاوزت','Over by'],noBudget:['حدد ميزانيتك عشان أحسب لك الرقم اليومي','Set a budget to get your daily number'],setBudget:['حدد الميزانية','Set budget'],
@@ -641,6 +700,79 @@ document.addEventListener('submit',e=>{const f=e.target.closest('form[data-form]
 document.addEventListener('input',e=>{if(/^(zk-|po-|cv-)/.test(e.target.id))toolsCalc()});
 document.addEventListener('change',e=>{const el=e.target;if(/^(cv-f|cv-t)$/.test(el.id))toolsCalc();if(el.dataset&&el.dataset.set==='rollover'){S.set.rollover=el.checked;save();rr()}});
 new MutationObserver(()=>{if($('#zk-out')&&!$('#zk-out').innerHTML)toolsCalc()}).observe(document.getElementById('view'),{childList:true,subtree:true});
+
+/* ================= interaction layer ================= */
+const vib=n=>{try{navigator.vibrate&&navigator.vibrate(n)}catch(e){}};
+document.addEventListener('pointerdown',e=>{const b=e.target.closest('button:not(:disabled)');if(!b||b.classList.contains('tx'))return;const r=b.getBoundingClientRect(),s=Math.max(r.width,r.height)*2,sp=document.createElement('span');sp.className='rip';sp.style.cssText=`width:${s}px;height:${s}px;left:${e.clientX-r.left-s/2}px;top:${e.clientY-r.top-s/2}px`;b.appendChild(sp);setTimeout(()=>sp.remove(),600)},{passive:true});
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(b)vib(b.classList.contains('pri')||b.classList.contains('addb')||b.classList.contains('go')?14:6)},true);
+function confetti(){const cols=['#0f9d77','#f0b445','#d03a3a','#4f7cff','#ff8fb1','#6ee7b7'];for(let i=0;i<70;i++){const p=document.createElement('i');p.className='conf';p.style.cssText=`left:${40+Math.random()*20}vw;background:${cols[i%6]};--dx:${(Math.random()-.5)*90}vw;--rot:${Math.random()*900}deg;animation-delay:${Math.random()*.25}s;animation-duration:${1.2+Math.random()*.9}s`;document.body.appendChild(p);setTimeout(()=>p.remove(),2600)}vib([20,40,20])}
+function countUp(el){const tn=[...el.childNodes].find(n=>n.nodeType===3&&/\d/.test(n.nodeValue));if(!tn)return;const txt=tn.nodeValue,m=txt.match(/-?[\d,]+(\.\d+)?/);if(!m)return;const to=parseFloat(m[0].replace(/,/g,'')),dec=(m[1]||'').length;if(!isFinite(to)||Math.abs(to)<2)return;const t0=performance.now(),D=700;const step=n=>{const k=Math.min(1,(n-t0)/D),v=to*(1-Math.pow(1-k,3));tn.nodeValue=txt.replace(m[0],(k<1?v:to).toLocaleString('en-US',{minimumFractionDigits:dec,maximumFractionDigits:dec}));if(k<1)requestAnimationFrame(step)};requestAnimationFrame(step)}
+let _lastTab=null,_done=null;
+const _render=render;render=function(){_render();const fresh=_lastTab!==ui.tab;_lastTab=ui.tab;if(fresh){$$('#view .hn').forEach(countUp);$$('#view .tile b,#view .am').slice(0,0)}
+  const dn=new Set(S.goals.filter(g=>g.target>0&&g.saved>=g.target).map(g=>g.id));if(_done&&[...dn].some(i=>!_done.has(i)))confetti();_done=dn};
+addEventListener('scroll',()=>{const h=$('#top');h&&h.classList.toggle('sc',scrollY>8)},{passive:true});
+/* swipe a transaction row to delete (with undo) */
+(()=>{let row=null,x0=0,y0=0,dx=0,lock=false;
+document.addEventListener('pointerdown',e=>{const r=e.target.closest('.tx');if(!r||e.pointerType==='mouse')return;row=r;x0=e.clientX;y0=e.clientY;dx=0;lock=false},{passive:true});
+document.addEventListener('pointermove',e=>{if(!row)return;const mx=e.clientX-x0,my=e.clientY-y0;if(!lock){if(Math.abs(my)>10&&Math.abs(my)>Math.abs(mx)){row=null;return}if(Math.abs(mx)>12)lock=true;else return}dx=mx;row.classList.add('swp');row.style.transform=`translateX(${dx}px)`;row.style.opacity=String(1-Math.min(.6,Math.abs(dx)/260))},{passive:true});
+const end=()=>{if(!row)return;const r=row;row=null;r.classList.remove('swp');if(Math.abs(dx)>110&&lock){const id=r.dataset.id,old=JSON.stringify(S.tx);r.classList.add('gone');r.style.transform=`translateX(${dx>0?'110%':'-110%'})`;vib(18);setTimeout(()=>{S.tx=S.tx.filter(x=>x.id!==id);save();rr();toast(t('deleted'),()=>{S.tx=JSON.parse(old);save();rr()})},230);window._swiped=Date.now()}else{r.style.transform='';r.style.opacity='';if(lock)window._swiped=Date.now()}lock=false};
+document.addEventListener('pointerup',end,{passive:true});document.addEventListener('pointercancel',end,{passive:true});
+document.addEventListener('click',e=>{if(window._swiped&&Date.now()-window._swiped<350){e.stopPropagation();e.preventDefault()}},true)})();
+/* drag a bottom sheet down to close */
+(()=>{let d=null,y0=0,dy=0;
+document.addEventListener('pointerdown',e=>{const dl=e.target.closest('dialog.bs');if(!dl)return;const r=dl.getBoundingClientRect();if(e.clientY-r.top>46||e.target.closest('input,textarea,select,button'))return;d=dl;y0=e.clientY;dy=0;d.classList.add('drag')},{passive:true});
+document.addEventListener('pointermove',e=>{if(!d)return;dy=Math.max(0,e.clientY-y0);d.style.transform=`translateY(${dy}px)`},{passive:true});
+const up=()=>{if(!d)return;const x=d;d=null;x.classList.remove('drag');x.classList.add('snap');if(dy>110){x.style.transform='translateY(110%)';setTimeout(()=>{x.classList.remove('snap');x.style.transform='';closeSheet()},220)}else{x.style.transform='';setTimeout(()=>x.classList.remove('snap'),260)}};
+document.addEventListener('pointerup',up,{passive:true});document.addEventListener('pointercancel',up,{passive:true})})();
+
+/* ================= assistant (runs 100% on-device, no server / no AI service) ================= */
+let BOT=[];
+const itx=x=>Array.isArray(x)?x[1]:x;
+const bm=n=>fmtN(n,0)+' '+sym(disp());
+function botRange(q){const T=today();
+  if(/النهارده|النهاردة|اليوم|today/.test(q))return[[T,T],t('b_today')];
+  if(/امبارح|امس|yesterday/.test(q)){const y=addDays(T,-1);return[[y,y],t('b_yday')]}
+  if(/الاسبوع|اسبوع|week/.test(q))return[[addDays(T,-6),T],t('b_week')];
+  if(/(الشهر|الفتره|فتره|month).*(فات|ماضي|اللي فات|last|previous)|(فات|الماضي|last|previous).*(الشهر|month)/.test(q))return[periodOf(-1),t('b_lastp')];
+  return[periodOf(0),t('b_period')]}
+function botCat(q){for(const c of CATS){if(q.includes(norm(c[2]).replace(/و/g,'').slice(0,4))&&norm(c[2]).length>2||q.includes(norm(c[3])))return c}
+  const id=detectCat(q,'exp');return id&&id!=='other'?catOf(id):null}
+function botAnswer(raw){const q=norm(raw).toLowerCase(),T=today();
+  if(/^(مساعده|help|ساعدني|تقدر|ايه اللي|what can)/.test(q)||q.length<2)return botHelp();
+  const [rg,lbl]=botRange(q),E=exps(rg),I=incs(rg);
+  // commands
+  let m=q.match(/(?:خلي|حط|اضبط|غير|set).{0,18}(?:الميزانيه|ميزانيتي|budget).{0,12}?(\d[\d.,]*)|(?:الميزانيه|ميزانيتي|budget).{0,10}?(?:بقت|=|to|ب)\s*(\d[\d.,]*)/);
+  if(m){const v=num(m[1]||m[2]);if(v>0){S.budget.total=v;save();rr();return t('b_budgetSet',bm(v))}}
+  if(/^(ضيف|سجل|اضف|add|log)\s/.test(q)||/(صرفت|دفعت|اشتريت|قبضت|spent|paid|bought)/.test(q)){const it=smart(raw.replace(/^(ضيف|سجل|اضف|add|log)\s+/i,''));if(it.length){it.forEach(x=>x.cur=x.cur||S.set.c1);setTimeout(()=>{closeSheet();openAdd('',it)},350);return t('b_adding',it.length)}}
+  // debts
+  if(/(سلف|ديون|دين|ليا كام|ليا عند|عليا كام|owe|debt|iou)/.test(q)){const me=S.debts.filter(d=>d.dir==='me'),you=S.debts.filter(d=>d.dir==='you'),s=a=>a.reduce((x,d)=>x+conv(remain(d),d.cur,disp()),0);
+    const top=me.filter(d=>remain(d)>0).slice(0,3).map(d=>`${d.who} ${fmtN(remain(d))} ${sym(d.cur)}`).join('، ');return t('b_debts',bm(s(me)),bm(s(you)))+(top?'\n'+top:'')}
+  if(/(صافي|ثروه|ارصده|رصيدي|net worth|balance|كام معايا|معايا كام)/.test(q)){const tot=S.acc.reduce((s,a)=>s+conv(acctBal(a),a.cur,disp()),0);return t('b_net',bm(tot))+'\n'+S.acc.map(a=>`• ${acctName(a)}: ${fmtN(acctBal(a))} ${sym(a.cur)}`).join('\n')}
+  if(/(هدف|اهداف|goal|توفير|saving)/.test(q)&&S.goals.length)return S.goals.map(g=>`🏆 ${g.name}: ${fmtN(g.saved)} / ${fmtN(g.target)} ${sym(g.cur)} (${Math.round(g.saved/(g.target||1)*100)}%)`).join('\n');
+  if(/(فواتير|قريب|مستحق|اقساط|bills|upcoming|due)/.test(q)){const l=S.rec.filter(r=>r.on!==false&&r.next).sort((a,b)=>a.next.localeCompare(b.next)).slice(0,5);return l.length?t('b_bills')+'\n'+l.map(r=>`• ${r.name}: ${fmtN(r.amt)} ${sym(r.cur)} — ${r.next}`).join('\n'):t('b_none')}
+  if(/(اشتراك|اشتراكات|subscri)/.test(q)){const s=S.rec.filter(r=>r.kind==='sub'&&r.on!==false);return s.length?t('b_subs',bm(s.reduce((a,r)=>a+conv(r.amt,r.cur,disp()),0)))+'\n'+s.map(r=>`• ${r.name} ${fmtN(r.amt)} ${sym(r.cur)}`).join('\n'):t('b_none')}
+  if(/(المتبقي|فاضل|اصرف.*(النهارده|اليوم)|ينفع اصرف|safe|left|remaining|ميزانيه)/.test(q)&&!/زكاه/.test(q)){const s=safeToSpend();if(!s)return t('b_nobud');return t('b_safe',bm(Math.max(0,s.perDay)),bm(s.remain),s.dl)}
+  if(/(توقع|هخلص|forecast|هصرف كام)/.test(q)){const i=insights().find(x=>/[0-9]/.test(itx(x)));return i?itx(i):t('b_none')}
+  if(/(نصيحه|نصايح|نصاىح|نصائح|نصاءح|نصح|تحليل|insight|advice|tips)/.test(q)){const l=insights();return l.length?l.map(x=>'• '+itx(x)).join('\n'):t('b_none')}
+  if(/(دخل|ايراد|راتب|income|earn|salary)/.test(q)){const a=sumV(I);return t('b_inc',lbl,bm(a))+(a?'\n'+t('b_save',bm(a-sumV(E))):'')}
+  if(/(اكبر|اعلي|اغلي|biggest|largest|highest)/.test(q)){const x=E.slice().sort((a,b)=>val(b,disp())-val(a,disp()))[0];return x?t('b_big',lbl,bm(val(x,disp())),x.note||catName(catOf(x.cat))):t('b_none')}
+  if(/(اكتر|اعلى|top|most|فين.*فلوس|فلوس.*(فين|بتروح|راحت)|راحت)/.test(q)){const b=byCat(E).slice(0,4);return b.length?t('b_top',lbl)+'\n'+b.map(([k,v],i)=>`${i+1}. ${catOf(k)[1]} ${catName(catOf(k))}: ${bm(v)}`).join('\n'):t('b_none')}
+  if(/(كام|كم|مجموع|اجمالي|صرفت|مصروف|how much|total|spent|spend)/.test(q)){
+    const c=botCat(q);if(c){const a=sumV(E.filter(x=>x.cat===c[0]));return t('b_cat',lbl,c[1]+' '+catName(c),bm(a))}
+    const words=q.replace(/(كام|كم|صرفت|دفعت|على|علي|في|فى|من|الشهر|ده|دي|النهارده|امبارح|الاسبوع|الفتره|اللي|فات|how|much|did|i|spend|spent|on|in|the|this|month|week|today)/g,' ').trim().split(/\s+/).filter(w=>w.length>2);
+    for(const w of words){const hit=E.filter(x=>norm(x.note||'').includes(w));if(hit.length)return t('b_merch',lbl,w,bm(sumV(hit)),hit.length)}
+    return t('b_total',lbl,bm(sumV(E)),E.length)}
+  return t('b_unk')+'\n\n'+botHelp()}
+function botHelp(){return t('b_help')}
+function botSheet(){const sug=LANG==='ar'?['فاضل كام النهارده؟','صرفت كام على الأكل؟','أكبر مصروف الشهر ده','فلوسي بتروح فين؟','ليّا كام عند الناس؟','نصائح']:['Safe to spend today?','How much on food?','Biggest expense','Where does my money go?','Who owes me?','Tips'];
+  if(!BOT.length)BOT.push(['b',t('b_hi')]);
+  sheet(`<div class="sh bot"><div class="row between"><h3>🤖 ${t('assistant')}</h3><button class="mini" data-act="close">✕</button></div><div id="bchat">${BOT.map(botMsg).join('')}</div><div class="bchips">${sug.map(s=>`<button class="mini" data-act="botq" data-v="${esc(s)}">${esc(s)}</button>`).join('')}</div><form class="bin" data-form="bot"><input name="q" autocomplete="off" placeholder="${esc(t('b_ph'))}"><button class="pri">➤</button></form><small class="mut c">${t('b_note')}</small></div>`,'bs');
+  const c=$('#bchat');c.scrollTop=c.scrollHeight}
+const botMsg=([w,x])=>`<div class="bm ${w}">${esc(x).replace(/\n/g,'<br>')}</div>`;
+function botAsk(q){q=(q||'').trim();if(!q)return;BOT.push(['u',q]);let a;try{a=botAnswer(q)}catch(e){a=t('b_unk')}BOT.push(['b',a]);if(BOT.length>40)BOT=BOT.slice(-40);const c=$('#bchat');if(c){c.innerHTML=BOT.map(botMsg).join('');c.scrollTop=c.scrollHeight}const i=$('.bin input');if(i){i.value='';i.focus()}}
+document.addEventListener('click',e=>{const el=e.target.closest('[data-act=bot],[data-act=botq]');if(!el)return;if(el.dataset.act==='bot')botSheet();else botAsk(el.dataset.v)});
+document.addEventListener('submit',e=>{const f=e.target.closest('form[data-form=bot]');if(f){e.preventDefault();botAsk(new FormData(f).get('q'))}});
+const _render2=render;render=function(){_render2();if(!$('#botfab')){const b=document.createElement('button');b.id='botfab';b.className='botfab';b.dataset.act='bot';b.setAttribute('aria-label',t('assistant'));b.textContent='🤖';document.body.appendChild(b)}};
 boot2();
 })();
 </script></body></html>
