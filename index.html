@@ -914,9 +914,12 @@ async function smRun(file){
 
 /* ========== shared extras: OCR, web speech, summary sharing, PWA ========== */
 let OCR=false,tessP=null;
-async function ocrProbe(){if(!/^https?:/.test(location.protocol))return;try{const r=await fetch('vendor/ocr/ok.txt',{cache:'no-store'});OCR=r.ok}catch(e){OCR=false}}
+const SIMD=()=>{try{return WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,10,1,8,0,65,0,253,15,253,98,11]))}catch(e){return false}};
+async function ocrProbe(){if(!/^https?:/.test(location.protocol)||!SIMD())return;try{const a=await fetch('vendor/ocr/ok.txt',{cache:'no-store'}),b=await fetch('vendor/ocr/lang/eng.traineddata.gz',{method:'HEAD',cache:'no-store'});OCR=a.ok&&b.ok}catch(e){OCR=false}}
+let coreUrl=null;
+async function coreBlob(){if(coreUrl)return coreUrl;const ps=await Promise.all(['vendor/ocr/core.part1.txt','vendor/ocr/core.part2.txt'].map(u=>fetch(u).then(r=>{if(!r.ok)throw new Error('core');return r.arrayBuffer()})));coreUrl=URL.createObjectURL(new Blob(ps,{type:'text/javascript'}))+'#core.js';return coreUrl}
 function loadTess(){return tessP||(tessP=new Promise((ok,no)=>{const s=document.createElement('script');s.src='vendor/ocr/tesseract.min.js';s.onload=()=>ok(window.Tesseract);s.onerror=()=>{tessP=null;no(new Error('load'))};document.head.append(s)}))}
-async function ocrRead(blob,onp){const T=await loadTess(),w=await T.createWorker(['ara','eng'],1,{workerPath:'vendor/ocr/worker.min.js',corePath:'vendor/ocr',langPath:'vendor/ocr/lang',logger:onp});try{return(await w.recognize(blob)).data.text}finally{await w.terminate()}}
+async function ocrRead(blob,onp){const T=await loadTess(),cp=await coreBlob(),w=await T.createWorker(['ara','eng'],1,{workerPath:'vendor/ocr/worker.min.js',corePath:cp,langPath:'vendor/ocr/lang',logger:onp});try{return(await w.recognize(blob)).data.text}finally{await w.terminate()}}
 async function shrinkImg(file){try{const b=await createImageBitmap(file,{imageOrientation:'from-image'}),k=Math.min(1,1800/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=Math.round(b.width*k);c.height=Math.round(b.height*k);c.getContext('2d').drawImage(b,0,0,c.width,c.height);return await new Promise(r=>c.toBlob(r,'image/png'))}catch(e){return file}}
 function rcParse(raw){
   const L=latin(raw),lines=L.split(/\n+/).map(s=>s.trim()).filter(Boolean),now=today();
