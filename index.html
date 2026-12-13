@@ -91,12 +91,11 @@ summary{cursor:pointer;font-weight:700;margin-top:8px}input[type=range]{accent-c
 <div class="wrap" dir="rtl" lang="ar">
   <header class="row between">
     <div><h1>💰 مصاريفي</h1><div class="mut" id="status">جاري تحميل بياناتك…</div><div id="hello"></div></div>
-    <div class="row"><div class="seg" id="curseg" aria-label="عملة العرض"></div><button data-act="applock" id="lockbtn" hidden>🔒 قفل</button><button data-act="profiles" id="profbtn" hidden title="الأشخاص على الجهاز">👥</button><button data-act="hide" id="hidebtn">👁️</button><button data-act="mode" id="modebtn">🌙</button><div class="pal"><button data-act="palette">🎨 لون الصفحة</button><div id="themepop" class="card" hidden></div></div></div>
+    <div class="row"><div class="seg" id="curseg" aria-label="عملة العرض"></div><button data-act="applock" id="lockbtn" hidden title="قفل" aria-label="قفل">🔒</button><button data-act="profiles" id="profbtn" hidden title="الأشخاص على الجهاز">👥</button><button data-act="hide" id="hidebtn">👁️</button><button data-act="mode" id="modebtn">🌙</button><div class="pal"><button data-act="palette" title="لون الصفحة" aria-label="لون الصفحة">🎨</button><div id="themepop" class="card" hidden></div></div></div>
   </header>
   <div class="fx row between">
     <label class="row">سعر التحويل: 1 <span id="rl1"></span> = <input id="rate" class="num" inputmode="decimal" placeholder="اكتب السعر"> <span id="rl2"></span></label><span class="mut" id="rinfo"></span>
-    <label class="row"><input type="checkbox" id="showeq"> أظهر المعادل بالعملة التانية</label>
-    <div class="row"><input id="calc" class="num" inputmode="decimal" placeholder="حاسبة" aria-label="مبلغ للتحويل"><output id="calcout" class="mut"></output></div>
+    <details class="fxm"><summary>⚙️ خيارات</summary><div class="row"><label class="row"><input type="checkbox" id="showeq"> أظهر المعادل بالعملة التانية</label><div class="row"><input id="calc" class="num" inputmode="decimal" placeholder="حاسبة" aria-label="مبلغ للتحويل"><output id="calcout" class="mut"></output></div></div></details>
   </div>
   <nav id="tabs"></nav>
   <div id="banner"></div>
@@ -108,6 +107,48 @@ summary{cursor:pointer;font-weight:700;margin-top:8px}input[type=range]{accent-c
 <div id="tip" hidden></div>
 <div id="lock" hidden><form id="lockf" class="card" novalidate><h2>🔒 مصاريفي مقفولة</h2><label class="mut">اكتب الرقم السري<input id="lock-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8"></label><p class="bad" id="lock-err" role="alert"></p><button class="pri" style="width:100%">فتح</button><p><button type="button" class="mini" data-act="forgot">نسيت الرقم السري؟</button> <button type="button" class="mini" data-act="profiles" id="lockprof" hidden>👥 تبديل الشخص</button></p></form></div>
 
+<style>
+/* ===== visual refresh v2 ===== */
+:root{--r:20px;--shadow:0 1px 2px #1a20330f,0 10px 28px -14px #1a203340;--grad:linear-gradient(135deg,var(--accent),#7a5cf0)}
+body{background:radial-gradient(900px 420px at 90% -8%,color-mix(in srgb,var(--accent) 16%,transparent),transparent 70%),radial-gradient(700px 360px at -5% 12%,color-mix(in srgb,var(--accent2) 12%,transparent),transparent 70%),var(--bg);background-attachment:fixed}
+header.row{position:sticky;top:0;z-index:7;margin:-16px -16px 12px;padding:10px 16px;background:color-mix(in srgb,var(--bg) 86%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-bottom:1px solid color-mix(in srgb,var(--line) 70%,transparent);align-items:center}
+header h1{font-size:21px;letter-spacing:-.2px}header #status{font-size:11.5px;line-height:1.3;max-width:34ch}#hello{font-size:13px;font-weight:700;color:var(--accent)}
+header .row{gap:6px;flex-wrap:nowrap}
+header .row>button,header .pal>button{width:38px;height:38px;padding:0;border-radius:50%;display:inline-grid;place-items:center;font-size:17px;background:var(--card);box-shadow:var(--shadow)}
+header .seg{box-shadow:var(--shadow)}header .seg button{width:auto;height:auto;border-radius:9px;padding:3px 11px;font-size:12.5px;box-shadow:none;white-space:nowrap}
+.card{border-radius:var(--r);box-shadow:var(--shadow);border-color:color-mix(in srgb,var(--line) 65%,transparent)}
+button{border-radius:12px;transition:transform .08s,background .15s}button:active:not(:disabled){transform:scale(.97)}
+.pri{background:var(--grad);border:0;box-shadow:0 8px 18px -8px var(--accent)}
+h2{font-size:16.5px;font-weight:800}
+.fx{background:var(--card);border:1px solid color-mix(in srgb,var(--line) 65%,transparent);box-shadow:var(--shadow);border-radius:16px;padding:8px 12px;font-size:13px;gap:6px 12px;align-items:center}
+.fx input.num{width:76px;padding:3px 8px;text-align:center;font-weight:800;border-radius:9px}
+.fx .mut{font-size:12px}.fxm{margin-inline-start:auto}.fxm summary{margin:0;font-weight:600;font-size:12.5px;color:var(--mut);list-style:none}.fxm summary::-webkit-details-marker{display:none}.fxm[open]{flex-basis:100%}.fxm .row{margin-top:8px}
+.tile{border-width:1px;border-color:color-mix(in srgb,var(--line) 65%,transparent);box-shadow:var(--shadow);transition:transform .12s}
+.tile:active{transform:scale(.98)}.tile b{letter-spacing:-.3px}
+.tile[aria-pressed="true"]{background:var(--grad);color:#fff;border-color:transparent}.tile[aria-pressed="true"] .mut,.tile[aria-pressed="true"] small,.tile[aria-pressed="true"] span{color:#ffffffd9}
+.smartcard{background:var(--grad);color:#fff;border:0;position:relative;overflow:hidden}.smartcard .mut{color:#ffffffcc}.smartcard strong{font-size:16px}.smartcard .pri{background:#fff;color:var(--accent);box-shadow:none;font-weight:800}
+.smartcard::after{content:"";position:absolute;inset-inline-start:-30px;top:-40px;width:140px;height:140px;border-radius:50%;background:#ffffff1f;pointer-events:none}
+nav#tabs button{display:inline-flex;gap:6px;align-items:center;padding:6px 14px;box-shadow:var(--shadow)}nav#tabs .ti{font-size:16px}
+nav#tabs .mb{display:none}
+.item{padding:11px 0}.ico{border-radius:14px}
+.donut svg{filter:drop-shadow(0 6px 10px #0000001a)}
+#view>*{animation:rise .28s ease both}@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+#fabs .fab{background:var(--grad);border:0;color:#fff;font-weight:800}
+dialog{border-radius:24px;box-shadow:0 30px 80px -20px #000a}
+@media(max-width:760px){
+ .wrap{padding-bottom:170px}
+ header h1{font-size:19px}header{position:static!important;backdrop-filter:none!important;margin:-16px -16px 8px!important}header .mut{display:none}header>div:first-child{flex:1 1 auto}
+ #tabs{position:fixed;z-index:8;inset-inline:0;bottom:0;margin:0;padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:repeat(5,1fr);gap:2px;overflow:visible;background:color-mix(in srgb,var(--card) 92%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid var(--line);box-shadow:0 -10px 30px -18px #000a}
+ nav#tabs button{flex-direction:column;gap:1px;border:0;background:none;box-shadow:none;border-radius:14px;padding:5px 2px;font-size:11px;line-height:1.25;white-space:normal;text-align:center;color:var(--mut);font-weight:600}
+ nav#tabs .ti{font-size:21px}
+ nav#tabs button[aria-pressed="true"]{background:var(--soft);color:var(--accent);border:0}
+ nav#tabs button:not(.mn):not(.mb){display:none}nav#tabs .mb{display:flex}
+ #fabs{bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+ .toast{bottom:calc(150px + env(safe-area-inset-bottom,0px))}
+ dialog{margin:auto 0 0;width:100%;max-width:100%;border-radius:26px 26px 0 0;max-height:92vh;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px))}
+ .fx{font-size:12.5px}
+}
+</style>
 <script>
 (()=>{
 const $=s=>document.querySelector(s);
@@ -328,7 +369,7 @@ function render(){
   if(locked){$('#view').innerHTML='';$('#banner').innerHTML='';return}
   if(ae!==$('#rate'))$('#rate').value=s.rate>0?s.rate:'';
   $('#showeq').checked=s.showEq;$('#rinfo').textContent=rateInfo();calc();
-  $('#tabs').innerHTML=TABS.map(([k,v])=>`<button data-act="tab" data-v="${k}" aria-pressed="${ui.tab===k}">${v}</button>`).join('');
+  window.MAINT=['spend','inst','money','summary'];$('#tabs').innerHTML=TABS.map(([k,v])=>{const i=v.indexOf(' ');return`<button data-act="tab" data-v="${k}" class="${MAINT.includes(k)?'mn':''}" aria-pressed="${ui.tab===k}"><span class="ti">${v.slice(0,i)}</span><span>${v.slice(i+1)}</span></button>`}).join('')+`<button data-act="moretabs" class="mb" aria-pressed="${!MAINT.includes(ui.tab)}"><span class="ti">☰</span><span>المزيد</span></button>`;
   let b='';
   if(demo)b+='<div class="note row between"><span>👀 دي أرقام تجريبية للتوضيح، مش بياناتك ومش بتتحفظ.</span><button data-act="demo">الخروج من التجربة</button></div>';
   else if(ready&&!records().length&&!debtList().length)b+='<div class="note row between"><span>أهلاً! سجل أول مصروف من زرار «إضافة»، أو اتفرج على الشكل ببيانات تجريبية.</span><button data-act="demo">جرّب</button></div>';
@@ -373,8 +414,8 @@ function applyTheme(){
   const s=settings();let st=$('#themecss');if(!st){st=document.createElement('style');st.id='themecss';document.body.append(st)}
   const css=themeCSS(s.theme);if(st.textContent!==css)st.textContent=css;
   if(s.mode==='light'||s.mode==='dark')document.documentElement.dataset.theme=s.mode;
-  $('#hidebtn').textContent=hidden?'🙈 إظهار الأرقام':'👁️ إخفاء الأرقام';
-  $('#modebtn').textContent=isDark()?'☀️ فاتح':'🌙 غامق';
+  $('#hidebtn').textContent=hidden?'🙈':'👁️';$('#hidebtn').title=$('#hidebtn').ariaLabel=hidden?'إظهار الأرقام':'إخفاء الأرقام';
+  $('#modebtn').textContent=isDark()?'☀️':'🌙';$('#modebtn').title=$('#modebtn').ariaLabel=isDark()?'وضع فاتح':'وضع غامق';
   $('.wrap').classList.toggle('masked',hidden);
   const cur=s.theme?s.theme.h+'-'+s.theme.s:'255-60';
   $('#themepop').innerHTML='<strong>اختار لونك</strong><div class="swatches">'+THEMES.map(([n,h,sa])=>`<button data-act="theme" data-v="${h}-${sa}" aria-pressed="${cur===h+'-'+sa}"><i style="background:hsl(${h} ${sa}% 45%)"></i>${n}</button>`).join('')+'</div><label class="row between">🖌️ لون من اختيارك<input type="color" id="custom-color" value="#5b3fd6"></label>';
@@ -833,7 +874,7 @@ async function smInit(){
         if((reason==='stopped'||reason==='viewer_stopped')&&$('#sm-text')&&$('#sm-text').value.trim())setTimeout(()=>smRun(),150)}});
   }
 }
-const smartBar=()=>`<section class="card row between" style="margin-bottom:12px"><div><strong>🎙️ سجّل بكلامك أو بصورة</strong><div class="mut">قول «صرفت 45 قهوة» أو صوّر الفاتورة، وأنا بحدد المبلغ والفئة</div></div><button class="pri" data-act="smart">تسجيل سريع</button></section>`;
+const smartBar=()=>`<section class="card row between smartcard" style="margin-bottom:12px"><div><strong>🎙️ سجّل بكلامك أو بصورة</strong><div class="mut">قول «صرفت 45 قهوة» أو صوّر الفاتورة، وأنا بحدد المبلغ والفئة</div></div><button class="pri" data-act="smart">تسجيل سريع</button></section>`;
 function openSmart(){
   smItems=null;smLast=null;
   show(`<form id="smart" novalidate><h2>🎙️ تسجيل سريع</h2><p class="mut">قول أو اكتب اللي صرفته بكلامك العادي، ممكن أكتر من عملية في جملة واحدة. ${DICT?'':'على الموبايل اضغط ميكروفون الكيبورد وتكلم.'}</p>
@@ -1142,7 +1183,8 @@ function sample(){
 }
 document.addEventListener('click',e=>{
   const el=e.target.closest('[data-act]');if(!el)return;const{act,v,k}=el.dataset;
-  if(act==='tab'){ui.tab=v;render()}
+  if(act==='tab'){ui.tab=v;render();const dd=$('#dlg');if(dd.open)dd.close();window.scrollTo(0,0)}
+  else if(act==='moretabs'){show(`<h2>المزيد</h2><div class="cats">${TABS.filter(([k])=>!MAINT.includes(k)).map(([k,t])=>{const i=t.indexOf(' ');return`<button type="button" data-act="tab" data-v="${k}" aria-pressed="${ui.tab===k}"><b>${t.slice(0,i)}</b>${t.slice(i+1)}</button>`}).join('')}</div><p><button type="button" data-act="close">إغلاق</button></p>`)}
   else if(act==='period'){ui.period=v;ui.all=false;render()}
   else if(act==='shift'){shift(+v);render()}
   else if(act==='cmp'){ui.cmp=v;render()}
