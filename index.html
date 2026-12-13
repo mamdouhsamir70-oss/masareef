@@ -228,6 +228,8 @@ body.bot-open #bottab{display:none}
 .bgt .am .good,.bgt .am .bad{display:block}.bgt .am small.mut{display:block;font-size:11px;margin-top:2px}.bgt .tm small .warn{color:var(--warn,#e0a100)}
 .bgt .tm small{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.5}
 .ledbrk{margin:6px 0;display:flex;flex-direction:column;gap:4px;font-size:13px}.ledbrk .ledsum{border-top:1px dashed var(--line);padding-top:6px;margin-top:2px;font-weight:800}.ledbrk .ledsum span.good,.ledbrk .ledsum span.bad{display:inline}
+.expgrid{display:flex;flex-direction:column;gap:6px;margin-top:10px}.expgrid .bgt{background:var(--soft);padding:12px}
+.bm.guide ol{margin:6px 0 8px;padding-inline-start:20px}.bm.guide li{margin:3px 0}.bm.guide .pms{margin-top:6px}
 </style></head><body><div id="app"><header id="top"></header><div id="demo" hidden></div><main id="view"></main></div><nav id="nav"></nav><div id="toast" class="toast" hidden></div><dialog id="dlg"></dialog><div id="lock" hidden></div>
 <noscript>Cashly needs JavaScript. / كاشلي يحتاج تفعيل جافاسكربت.</noscript><script>(()=>{'use strict';
 /* ================= util ================= */
@@ -558,7 +560,7 @@ V.plan=()=>{const rg=periodOf(0),spent=Object.fromEntries(byCat(exps(rg))),tb=+S
   const rec=S.rec.slice().sort((a,b)=>(a.next||'').localeCompare(b.next||''));
   return`<section class="card"><h2>🎯 ${t('budgets')}</h2><label class="fl">${t('totalBudget')} (${sym(S.set.c1)})<input id="btot" inputmode="decimal" value="${tb||''}" placeholder="0"></label><label class="chk"><input type="checkbox" data-set="rollover" ${S.set.rollover?'checked':''}> ${t('rollover')}</label>
   ${CATS.map(c=>{const lim=+S.budget.cats[c[0]]||0,sp=spent[c[0]]||0,cr=carryOf(c[0]),limD=conv(lim,S.set.c1,disp())+(lim?cr:0),pc=limD?Math.min(100,sp/limD*100):0;return`<button class="bgt" data-act="catbud" data-id="${c[0]}"><span class="ico" style="--c:${c[4]}">${c[1]}</span><span class="tm"><b>${catName(c)}${lim&&cr>0?` <small class="good">${t('carry',fmtN(cr))}</small>`:''}</b><div class="pb"><i style="width:${limD?pc:0}%;background:${sp>limD&&limD?'var(--bad)':c[4]}"></i></div></span><span class="am num">${fmtN(sp)}${lim?' / '+fmtN(limD):''}</span></button>`}).join('')}</section>
-  <section class="card"><div class="row between"><h2>🔁 ${t('recurring')}</h2><button class="mini pri" data-act="newrec">${t('newRec')}</button></div>${rec.map(r=>{const c=catOf(r.cat);return`<button class="bgt" data-act="editrec" data-id="${r.id}"><span class="ico" style="--c:${c[4]}">${c[1]}</span><span class="tm"><b>${esc(r.name)}${r.on===false?' ⏸':''}</b><small>${t({bill:'kindBill',sub:'kindSub',inst:'kindInst',rent:'kindRent'}[r.kind]||'kindBill')} · ${t(r.freq)}${r.next?' · '+r.next:''}${r.kind==='inst'&&r.left!=null?' · '+t('left',r.left):''}</small></span><span class="am">${fmtN(r.amt,2).replace(/\.00$/,'')} <small>${sym(r.cur)}</small></span></button>`}).join('')||`<p class="mut c">—</p>`}</section>
+  <section class="card" id="recsec"><div class="row between"><h2>🔁 ${t('recurring')}</h2><button class="mini pri" data-act="newrec">${t('newRec')}</button></div>${rec.map(r=>{const c=catOf(r.cat);return`<button class="bgt" data-act="editrec" data-id="${r.id}"><span class="ico" style="--c:${c[4]}">${c[1]}</span><span class="tm"><b>${esc(r.name)}${r.on===false?' ⏸':''}</b><small>${t({bill:'kindBill',sub:'kindSub',inst:'kindInst',rent:'kindRent'}[r.kind]||'kindBill')} · ${t(r.freq)}${r.next?' · '+r.next:''}${r.kind==='inst'&&r.left!=null?' · '+t('left',r.left):''}</small></span><span class="am">${fmtN(r.amt,2).replace(/\.00$/,'')} <small>${sym(r.cur)}</small></span></button>`}).join('')||`<p class="mut c">—</p>`}</section>
   <section class="card"><div class="row between"><h2>🏆 ${t('goals')}</h2><button class="mini pri" data-act="newgoal">${t('newGoal')}</button></div>${S.goals.map(g=>{const pc=Math.min(100,g.saved/(g.target||1)*100);return`<div class="goal"><div class="row between"><b>${esc(g.name)}</b><span class="num">${fmtN(g.saved)} / ${fmtN(g.target)} ${sym(g.cur)}</span></div><div class="pb big"><i style="width:${pc}%"></i></div><div class="row between"><small class="mut">${Math.round(pc)}%${g.date?' · '+g.date:''}</small><span><button class="mini" data-act="goalpay" data-id="${g.id}">${t('contribute')}</button> <button class="mini" data-act="editgoal" data-id="${g.id}">✎</button></span></div></div>`}).join('')||`<p class="mut c">—</p>`}</section>`};
 const planBase=null;
 V.me=()=>{const subs=[['accts','🏦 '+t('accounts').split(' ')[0]],['rep','📊 '+t('reports').split(' ')[0]],['tools','🧰 '+t('tools')],['set','⚙️ '+t('settings')]];
@@ -1078,14 +1080,14 @@ function botAnswer(raw){const q=norm(raw).toLowerCase(),T=today();
     return t('b_total',lbl,bm(sumV(E)),E.length)}
   return t('b_unk')+'\n\n'+botHelp()}
 function botHelp(){return t('b_help')}
-function paneHtml(){const sug=BINT.map(b=>b[1][LANG]||b[1].en);
+function paneHtml(){const sug=BINT.map(b=>b[1][LANG]||b[1].en).concat([L('إزاي أعمل مصروف متكرر؟','How do I add a recurring expense?')]);
   if(!BOT.length)BOT.push(['b',t('b_hi')]);
   return`<div class="bph"><div><b>🤖 ${t('assistant')}</b><small>${L('مساعدك المالي — شغّال على جهازك','Your finance copilot — on-device')}</small></div><button class="mini" data-act="botclose" aria-label="close">✕</button></div><div id="bchat">${BOT.map(botMsg).join('')}</div><div class="bchips">${sug.map(s=>`<button class="mini" data-act="botq" data-v="${esc(s)}">${esc(s)}</button>`).join('')}</div><form class="bin" data-form="bot"><input name="q" autocomplete="off" placeholder="${esc(t('b_ph'))}"><button class="pri">➤</button></form><small class="mut c bnote">${t('b_note')}</small>`}
 function ensurePane(){let a=$('#botpane');if(!a){a=document.createElement('aside');a.id='botpane';document.body.appendChild(a);const tb=document.createElement('button');tb.id='bottab';tb.dataset.act='bot';tb.innerHTML='🤖<span>'+t('assistant')+'</span>';document.body.appendChild(tb);const bd=document.createElement('div');bd.id='botbd';bd.dataset.act='botclose';document.body.appendChild(bd)}
   if(a.dataset.lang!==LANG){a.innerHTML=paneHtml();a.dataset.lang=LANG;$('#bottab span').textContent=t('assistant')}return a}
 function paneOpen(v){ensurePane();document.body.classList.toggle('bot-open',v);try{localStorage.setItem('mv2:bot',v?'1':'0')}catch(e){}if(v){const c=$('#bchat');if(c)c.scrollTop=c.scrollHeight;setTimeout(()=>{const i=$('.bin input');i&&matchMedia('(min-width:900px)').matches&&i.focus()},250)}}
 function botSheet(){paneOpen(!document.body.classList.contains('bot-open'))}
-const botMsg=([w,x])=>w==='c'?botChips():`<div class="bm ${w}">${esc(x).replace(/\n/g,'<br>')}</div>`;
+const botMsg=([w,x])=>w==='c'?botChips():w==='g'?guideHtml(x):w==='gl'?guideList():`<div class="bm ${w}">${esc(x).replace(/\n/g,'<br>')}</div>`;
 function botAsk(q){q=(q||'').trim();if(!q)return;BOT.push(['u',q]);let a;try{a=botAnswer(q)}catch(e){a=t('b_unk')}BOT.push(['b',a]);if(BOT.length>40)BOT=BOT.slice(-40);const c=$('#bchat');if(c){c.innerHTML=BOT.map(botMsg).join('');c.scrollTop=c.scrollHeight}const i=$('.bin input');if(i){i.value='';i.focus()}}
 document.addEventListener('click',e=>{const cl=e.target.closest('[data-act=botclose]');if(cl){paneOpen(false);return}const el=e.target.closest('[data-act=bot],[data-act=botq]');if(!el)return;if(el.dataset.act==='bot')botSheet();else botAsk(el.dataset.v)});
 document.addEventListener('submit',e=>{const f=e.target.closest('form[data-form=bot]');if(f){e.preventDefault();botAsk(new FormData(f).get('q'))}});
@@ -1223,7 +1225,7 @@ function evRow(e,p,withName){const k=LD[e.k];
   return`<button class="bgt" data-act="${withName?'ledperson':'ledev'}" data-id="${withName?esc(p.key):e.id}"><span class="ico">${k[0]}</span><span class="tm"><b>${withName?esc(p.who)+' · ':''}${L(k[3],k[4])}</b><small>${e.note?esc(e.note)+' · ':''}${fmtTs(e)}${e.due?' · ⏰ '+e.due:''}</small></span><span class="am"><span class="num">${num0(e.amt)} <small>${sym(e.cur)}</small></span>${withName?'':`<small class="mut">${L('الرصيد','Balance')}: ${runTxt(p.run[e.id])}</small>`}</span></button>`}
 function ledgerSection(){const P=ledPeople(),T=ledTot();
   const evs=P.flatMap(p=>p.ev.map(e=>[e,p])).sort((a,b)=>b[0].ts-a[0].ts).slice(0,5);
-  return`<section class="card" id="led"><div class="row between"><h2>🤝 ${t('ledger')}</h2><button class="mini pri" data-act="ledadd">➕ ${L('حركة جديدة','New entry')}</button></div>
+  return`<section class="card" id="led"><div class="row between"><h2>🤝 ${t('ledger')}</h2><span><button class="mini" data-act="ledexport" data-id="*" aria-label="${L('تصدير','Export')}">📤</button> <button class="mini pri" data-act="ledadd">➕ ${L('حركة جديدة','New entry')}</button></span></div>
   <div class="tiles two"><div class="tile"><small>${t('owedToMe')}</small><b class="good">${money(T.me)}</b></div><div class="tile"><small>${t('iOwe')}</small><b class="bad">${money(T.you)}</b></div></div>
   ${P.map(personRow).join('')||`<p class="mut c">${L('لسه مفيش حركات — اضغط ➕ وسجّل أول سلفة','No entries yet — tap ➕ to record the first one')}</p>`}
   ${evs.length?`<h4>${L('آخر الحركات','Latest activity')}</h4>`+evs.map(([e,p])=>evRow(e,p,true)).join(''):''}</section>`}
@@ -1235,7 +1237,7 @@ function ledPerson(key){const p=ledPeople().find(x=>x.key===key);if(!p){closeShe
   const open=Object.entries(p.bal).filter(([c,v])=>Math.abs(v)>=0.005);
   sheet(`<div class="sh"><div class="row between"><h3>🤝 ${esc(p.who)}</h3><button class="ib" data-act="close">✕</button></div>
   <div class="ledbal">${balLines(p.bal)}</div>${ledBreak(p)}${p.due?`<div class="mut">${dueTag(p).replace(/^ · /,'')}</div>`:''}
-  <div class="pms"><button class="mini pri" data-act="ledadd" data-who="${esc(p.who)}">➕ ${L('حركة جديدة','New entry')}</button>${open.map(([c,v])=>`<button class="mini" data-act="ledsettle" data-id="${esc(key)}" data-cur="${c}">✅ ${L('تسوية كاملة','Settle all')} (${num0(Math.abs(v))} ${sym(c)})</button>`).join('')}<button class="mini" data-act="ledshare" data-id="${esc(key)}">📤 ${L('كشف حساب','Statement')}</button></div>
+  <div class="pms"><button class="mini pri" data-act="ledadd" data-who="${esc(p.who)}">➕ ${L('حركة جديدة','New entry')}</button>${open.map(([c,v])=>`<button class="mini" data-act="ledsettle" data-id="${esc(key)}" data-cur="${c}">✅ ${L('تسوية كاملة','Settle all')} (${num0(Math.abs(v))} ${sym(c)})</button>`).join('')}<button class="mini" data-act="ledexport" data-id="${esc(key)}">📤 ${L('كشف حساب','Statement')}</button></div>
   <h4>${L('سجل الحركات (الأحدث أولًا)','History (newest first)')}</h4>${p.ev.slice().reverse().map(e=>evRow(e,p,false)).join('')}
   <div class="foot"><button class="bad" data-act="ledpdel" data-id="${esc(key)}">🗑️ ${L('حذف الشخص وسجله','Delete person & history')}</button><button data-act="close">${L('إغلاق','Close')}</button></div></div>`,'bs')}
 function ledHint(){const f=document.querySelector('#dlg form[data-form=led]'),h=$('#ledhint');if(!f||!h)return;const s=LD[f.k.value][1];
@@ -1295,6 +1297,131 @@ const insights_=insights;insights=function(){const o=insights_.apply(this,argume
   ledPeople().forEach(p=>{if(!p.due)return;const d=diff(p.due,today());if(d>3)return;const side=Object.values(p.bal).some(v=>v>0)?'me':'you';
     a.push(['⏰',d<0?L(`سلفة ${p.who} متأخرة ${-d} يوم`,`${p.who}'s IOU is ${-d} day(s) overdue`):d===0?L(`سلفة ${p.who} مستحقة النهارده`,`${p.who}'s IOU is due today`):L(`سلفة ${p.who} تستحق بعد ${d} يوم`,`${p.who}'s IOU is due in ${d} day(s)`),d<0&&side==='you'?'bad':'warn'])});
   return a.concat(o).slice(0,5)};
+
+/* ================= IOU ledger export: Excel (.xlsx, built in-app), PDF (print dialog), text ================= */
+const CRCT=(()=>{const t=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+const crc32=u=>{let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=CRCT[(c^u[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0};
+function zipStore(files){const te=new TextEncoder(),parts=[],cen=[];let off=0;
+  const w16=(a,n)=>a.push(n&255,(n>>8)&255),w32=(a,n)=>a.push(n&255,(n>>>8)&255,(n>>>16)&255,(n>>>24)&255);
+  files.forEach(([name,txt])=>{const nm=te.encode(name),d=te.encode(txt),crc=crc32(d),h=[];
+    w32(h,0x04034b50);w16(h,20);w16(h,0x0800);w16(h,0);w16(h,0);w16(h,33);w32(h,crc);w32(h,d.length);w32(h,d.length);w16(h,nm.length);w16(h,0);
+    parts.push(new Uint8Array(h),nm,d);
+    const c=[];w32(c,0x02014b50);w16(c,20);w16(c,20);w16(c,0x0800);w16(c,0);w16(c,0);w16(c,33);w32(c,crc);w32(c,d.length);w32(c,d.length);w16(c,nm.length);w16(c,0);w16(c,0);w16(c,0);w16(c,0);w32(c,0);w32(c,off);
+    cen.push(new Uint8Array(c),nm);off+=h.length+nm.length+d.length});
+  let cs=0;cen.forEach(x=>cs+=x.length);const e=[];w32(e,0x06054b50);w16(e,0);w16(e,0);w16(e,files.length);w16(e,files.length);w32(e,cs);w32(e,off);w16(e,0);
+  return new Blob([...parts,...cen,new Uint8Array(e)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})}
+const xe=s=>String(s??'').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const colL=i=>String.fromCharCode(65+i);
+function sheetXml(rows,widths){const rtl=isRtl();
+  const body=rows.map((r,ri)=>`<row r="${ri+1}">`+r.map((v,ci)=>{const ref=colL(ci)+(ri+1),hs=ri===0?' s="1"':'';
+    if(typeof v==='number')return`<c r="${ref}"${ri===0?hs:' s="2"'}><v>${v}</v></c>`;
+    return`<c r="${ref}" t="inlineStr"${hs}><is><t xml:space="preserve">${xe(v)}</t></is></c>`}).join('')+'</row>').join('');
+  return`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"${rtl?' rightToLeft="1"':''}><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${widths.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${body}</sheetData></worksheet>`}
+function xlsxBlob(sheets){const H='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  return zipStore([
+    ['[Content_Types].xml',H+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'+sheets.map((s,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')+'<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'],
+    ['_rels/.rels',H+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+    ['xl/workbook.xml',H+'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'+sheets.map((s,i)=>`<sheet name="${xe(s.name.replace(/[\\\/\?\*\[\]:]/g,' ').slice(0,31))}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')+'</sheets></workbook>'],
+    ['xl/_rels/workbook.xml.rels',H+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+sheets.map((s,i)=>`<Relationship Id="rId${i+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')+`<Relationship Id="rId${sheets.length+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
+    ['xl/styles.xml',H+'<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE6E0FF"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'],
+    ...sheets.map((s,i)=>[`xl/worksheets/sheet${i+1}.xml`,sheetXml(s.rows,s.widths)])])}
+const pad2=n=>String(n).padStart(2,'0');
+function ledData(scope){const P=ledPeople().filter(p=>scope==='*'||p.key===scope).sort((a,b)=>a.who.localeCompare(b.who));
+  const ent=[],sum=[];
+  P.forEach(p=>{p.ev.forEach(e=>{const d=new Date(e.ts);ent.push([p.who,`${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`,e.nt?'':`${pad2(d.getHours())}:${pad2(d.getMinutes())}`,L(LD[e.k][3],LD[e.k][4]),e.amt,e.cur,e.note||'',e.due||'',p.run[e.id][1]])});
+    [...new Set(p.ev.map(e=>e.cur))].forEach(c=>{const sm=ks=>r2(p.ev.filter(e=>e.cur===c&&ks.includes(e.k)).reduce((a,e)=>a+e.amt,0)),net=p.bal[c]||0,ld=new Date(p.last);
+      sum.push([p.who,c,sm(['lend','bought','paidfor']),sm(['repayin','forgivein']),sm(['borrow','boughtme','paidforme']),sm(['repayout','forgiveout']),net,Math.abs(net)<0.005?L('متساوي','Settled'):net>0?L('ليّا','They owe me'):L('عليّا','I owe'),`${ld.getFullYear()}-${pad2(ld.getMonth()+1)}-${pad2(ld.getDate())}`])})});
+  return{P,ent,sum}}
+function ledXlsx(scope){const{ent,sum}=ledData(scope);
+  const h1=[L('الشخص','Person'),L('التاريخ','Date'),L('الوقت','Time'),L('نوع الحركة','Type'),L('المبلغ','Amount'),L('العملة','Currency'),t('note'),L('ميعاد السداد','Due'),L('الرصيد بعد الحركة (+ ليّا / − عليّا)','Balance after (+ they owe me / − I owe)')];
+  const h2=[L('الشخص','Person'),L('العملة','Currency'),L('أنا أعطيت / دفعت له','I gave / paid for them'),L('رجّع لي منها','They paid back'),L('أنا استلفت / دفع عني','I borrowed / they paid for me'),L('رجّعت له منها','I paid back'),L('الصافي (+ ليّا / − عليّا)','Net (+ they owe me / − I owe)'),L('الحالة','Status'),L('آخر حركة','Last')];
+  return xlsxBlob([{name:L('الحركات','Entries'),rows:[h1,...ent],widths:[20,12,8,24,12,9,28,12,24]},{name:L('الملخص','Summary'),rows:[h2,...sum],widths:[20,9,16,14,18,14,18,12,12]}])}
+function ledPdfHtml(scope){const{P}=ledData(scope),rtl=isRtl(),now=new Date().toLocaleString(locale());
+  const sec=P.map(p=>`<h2>${esc(p.who)}</h2><div class="net">${Object.entries(p.bal).filter(([c,v])=>Math.abs(v)>=0.005).map(([c,v])=>`<b class="${v>0?'g':'r'}">${v>0?L('ليّا','They owe me'):L('عليّا','I owe')} ${num0(Math.abs(v))} ${sym(c)}</b>`).join(' &nbsp; ')||'✅ '+L('متساوي','Settled')}</div>
+  <table><tr><th>${L('التاريخ والوقت','Date & time')}</th><th>${L('نوع الحركة','Type')}</th><th>${t('note')}</th><th>${L('المبلغ','Amount')}</th><th>${L('الرصيد','Balance')}</th></tr>${p.ev.map(e=>`<tr><td>${esc(fmtTs(e))}</td><td>${LD[e.k][0]} ${esc(L(LD[e.k][3],LD[e.k][4]))}</td><td>${esc(e.note||'')}${e.due?' ⏰ '+e.due:''}</td><td class="n">${num0(e.amt)} ${sym(e.cur)}</td><td class="n">${esc(runTxt(p.run[e.id]))}</td></tr>`).join('')}</table>`).join('');
+  return`<!doctype html><html dir="${rtl?'rtl':'ltr'}" lang="${LANG}"><head><meta charset="utf-8"><title>${esc(L('كشف حساب','Statement'))}</title><style>body{font:13px/1.55 'Segoe UI',Tahoma,Arial,sans-serif;color:#111;margin:22px}h1{font-size:20px;margin:0}h2{font-size:16px;margin:22px 0 4px;border-bottom:2px solid #7c5cff;padding-bottom:3px}small{color:#666}.net{margin:4px 0 8px;font-size:15px}.g{color:#0a7d4f}.r{color:#c0392b}table{width:100%;border-collapse:collapse;page-break-inside:auto}th,td{border:1px solid #ddd;padding:5px 7px;text-align:start;vertical-align:top}th{background:#efeaff}td.n{white-space:nowrap}tr{page-break-inside:avoid}</style></head><body><h1>🤝 ${esc(L('كشف حساب','Statement'))}${scope==='*'?' — '+esc(L('كل الأشخاص','Everyone')):''}</h1><small>${esc(now)} · Cashly</small>${sec||'<p>—</p>'}</body></html>`}
+function ledPrint(scope){const html=ledPdfHtml(scope),f=document.createElement('iframe');f.style.cssText='position:fixed;inset-inline-end:0;bottom:0;width:0;height:0;border:0';window.__ledHtml=html;document.body.append(f);
+  f.onload=()=>{try{f.contentWindow.focus();f.contentWindow.print()}catch(e){}setTimeout(()=>f.remove(),90000)};f.srcdoc=html;toast(L('اختار «حفظ كـ PDF» من نافذة الطباعة','In the print window choose “Save as PDF”'))}
+async function saveBlob(name,blob){try{const f=new File([blob],name,{type:blob.type});if(matchMedia('(pointer:coarse)').matches&&navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});return}}catch(e){if(e&&e.name==='AbortError')return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
+function ledExport(scope){const p=scope==='*'?null:ledPeople().find(x=>x.key===scope);if(scope!=='*'&&!p)return;
+  sheet(`<div class="sh"><div class="row between"><h3>📤 ${L('تصدير كشف الحساب','Export statement')}</h3><button class="ib" data-act="close">✕</button></div><div class="mut">${p?esc(p.who):L('كل الأشخاص','Everyone')}</div>
+  <div class="expgrid"><button class="bgt" data-act="ledexp" data-f="pdf" data-id="${esc(scope)}"><span class="ico">📄</span><span class="tm"><b>PDF</b><small>${L('من نافذة الطباعة: حفظ كـ PDF','via the print window: Save as PDF')}</small></span></button>
+  <button class="bgt" data-act="ledexp" data-f="xlsx" data-id="${esc(scope)}"><span class="ico">📊</span><span class="tm"><b>Excel (.xlsx)</b><small>${L('ورقتين: الحركات + الملخص','2 sheets: entries + summary')}</small></span></button>
+  <button class="bgt" data-act="ledexp" data-f="txt" data-id="${esc(scope)}"><span class="ico">💬</span><span class="tm"><b>${L('نص للمشاركة','Text to share')}</b><small>${L('واتساب أو أي تطبيق','WhatsApp or any app')}</small></span></button></div></div>`,'bs')}
+document.addEventListener('click',async e=>{const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act,d=el.dataset;
+  if(a==='ledexport')ledExport(d.id);
+  else if(a==='ledexp'){const sc=d.id,nm=sc==='*'?L('كل الأشخاص','Everyone'):(ledPeople().find(x=>x.key===sc)||{who:'x'}).who,base=('Cashly '+L('كشف حساب','Statement')+' '+nm+' '+today()).replace(/[\\/:*?"<>|]/g,'');
+    if(d.f==='xlsx'){closeSheet();await saveBlob(base+'.xlsx',ledXlsx(sc))}
+    else if(d.f==='pdf'){closeSheet();ledPrint(sc)}
+    else{closeSheet();const P=ledPeople().filter(p=>sc==='*'||p.key===sc);shareText(P.map(ledStatement).join('\n\n'))}}});
+
+/* ================= assistant: "how do I…?" guides — step-by-step + a button that takes you there (on-device, zero cost) ================= */
+const GUIDES=[
+{id:'led',re:/سلف|(?:^|\s)دين(?:\s|$)|ديون|استلف|اقرض|ليا عند|عليا ل|iou|\bdebts?\b|\blend|\bborrow|\bloan|كشف حساب|statement/,tab:'plan',sec:'#led',open:()=>ledSheet(),
+ ti:['تسجيل سلفة أو دين (ليّا / عليّا)','Record a loan or IOU'],
+ st:()=>[L(`افتح تبويب «${t('plan')}» ← كارت «🤝 ${t('ledger')}».`,`Open “${t('plan')}” → the “🤝 ${t('ledger')}” card.`),L('اضغط «➕ حركة جديدة» (أو من زر ➕ الأساسي ← «🤝 سلفة / دين»).','Tap “➕ New entry” (or the main ➕ → “🤝 IOU”).'),L('اكتب اسم الشخص، واختار «أنا عملت…» أو «هو عمل…» (سلّفت، استلفت، اشتريت له، سدّد لي…).','Type the person, then choose “I did…” or “They did…” (lent, borrowed, bought for them, paid me back…).'),L('اكتب المبلغ، وعدّل التاريخ والوقت لو الحركة قديمة، وميعاد السداد اختياري.','Enter the amount; edit date & time if it was earlier; due date is optional.'),L('اضغط على اسم الشخص تشوف سجل كل الحركات والصافي بينكم، وتسوّي الحساب أو تصدّر كشف حساب 📤.','Tap the person to see every entry, the net between you, settle up, or export a statement 📤.'),L('اختصار: اكتب في خانة الإضافة «سلفت أحمد 500».','Shortcut: type “lent John 500” in the add box.')]},
+{id:'rec',re:/متكرر|ثابت|قسط|اقساط|فاتور|فواتير|اشتراك|ايجار|recurring|installment|subscription|\bbills?\b|\brent\b|fixed/,tab:'plan',sec:'#recsec',open:()=>recSheet(),
+ ti:['إضافة مصروف متكرر (قسط / فاتورة / اشتراك / إيجار)','Add a recurring expense (installment / bill / subscription / rent)'],
+ st:()=>[L(`افتح تبويب «${t('plan')}» من الشريط السفلي.`,`Open the “${t('plan')}” tab in the bottom bar.`),L(`انزل لقسم «🔁 ${t('recurring')}» واضغط «${t('newRec')}».`,`Scroll to “🔁 ${t('recurring')}” and tap “${t('newRec')}”.`),L('اكتب الاسم (مثال: مصاريف البيت في مصر) والمبلغ واختار العملة.','Enter a name (e.g. “Home expenses in Egypt”), the amount and currency.'),L('اختار النوع (فاتورة / اشتراك / قسط / إيجار) والتكرار (شهري / أسبوعي / سنوي).','Pick the type (bill / subscription / installment / rent) and frequency (monthly / weekly / yearly).'),L('حدّد تاريخ الاستحقاق القادم، ولو قسط اكتب عدد الدفعات الباقية.','Set the next due date; for an installment enter how many payments are left.'),L(`اختار التصنيف واحفظ. هتظهر في «${t('upcoming')}» — ولما تسدّد اضغط «${t('pay')}» فتتسجل مصروف وتاريخها يتحرك للدورة الجاية.`,`Choose a category and save. It shows under “${t('upcoming')}”; tap “${t('pay')}” when you pay and it logs the expense and moves to the next cycle.`)]},
+{id:'bud',re:/ميزاني|budget/,tab:'plan',
+ ti:['ضبط ميزانية','Set a budget'],
+ st:()=>[L(`افتح تبويب «${t('plan')}».`,`Open the “${t('plan')}” tab.`),L('اكتب «الميزانية الإجمالية» للفترة في أول كارت.','Enter the total budget for the period in the first card.'),L(`اضغط على أي تصنيف (أكل، مواصلات…) وحط له حد، وهتشوف شريط تقدّم لكل واحد. «${t('budgets')}»`,`Tap any category (food, transport…) to give it a limit; each shows a progress bar.`),L('فعّل «ترحيل المتبقي» لو عايز اللي مصرفتوش ينتقل للشهر الجاي.','Turn on “rollover” to carry unspent money into next month.')]},
+{id:'goal',re:/هدف|اهداف|ادخار|توفير|\bgoals?\b|saving/,tab:'plan',open:()=>goalSheet(),
+ ti:['إضافة هدف ادخار','Add a savings goal'],
+ st:()=>[L(`افتح تبويب «${t('plan')}» ← كارت «🏆 ${t('goals')}».`,`Open “${t('plan')}” → the “🏆 ${t('goals')}” card.`),L(`اضغط «${t('newGoal')}»، اكتب الاسم والمبلغ المطلوب وتاريخ الهدف.`,`Tap “${t('newGoal')}”, enter the name, target amount and date.`),L('كل ما تحوّش اضغط «ساهم» عشان تزوّد اللي اتجمع.','Use the contribute button to add what you saved.')]},
+{id:'acct',re:/محفظ|بنك|حسابات|اضيف حساب|حساب جديد|\baccounts?\b|wallet|\bbank\b/,tab:'me',sub:'accts',open:()=>acctSheet(),
+ ti:['إضافة حساب أو محفظة','Add an account or wallet'],
+ st:()=>[L(`اضغط دايرة الحرف في أعلى الشاشة (أو «${t('more')}») ← «🏦 ${t('accounts').split(' ')[0]}».`,`Tap the letter circle at the top (or “${t('more')}”) → “🏦 Accounts”.`),L(`اضغط «${t('newAcct')}».`,`Tap “${t('newAcct')}”.`),L('اختار من الأنواع الجاهزة (STC Pay، Apple Pay، mada…) أو اكتب اسم من عندك، وحدّد العملة والرصيد الافتتاحي.','Pick a ready type (STC Pay, Apple Pay, mada…) or type your own, then set currency and opening balance.')]},
+{id:'zakat',re:/زكا|zakat/,tab:'me',sub:'tools',sec:'#zk',
+ ti:['حساب الزكاة','Calculate zakat'],
+ st:()=>[L(`افتح «${t('more')}» ← «🧰 ${t('tools')}» ← «${t('zakat')}».`,`Open “${t('more')}” → “🧰 ${t('tools')}” → “${t('zakat')}”.`),L('اختار عملة إدخالك وعملة النتيجة، وراجع سعر الذهب والفضة (بيتحدّث تلقائي وتقدر تعدّله).','Choose your input and result currencies and check the gold/silver prices (auto-filled, editable).'),L('املا النقد والذهب والفضة والتجارة والديون، وهيطلع المبلغ المستحق.','Fill in cash, gold, silver, trade goods and debts to get the amount due.')]},
+{id:'cur',re:/(?:^|\s|ال)عمل[هة](?:\s|$)|عملات|سعر الصرف|currency|exchange|\brates?\b/,tab:'me',sub:'set',
+ ti:['تغيير العملة وأسعار الصرف','Change currency & exchange rates'],
+ st:()=>[L(`افتح «${t('more')}» ← «⚙️ ${t('settings')}» ← «💱 ${t('currencies')}».`,`Open “${t('more')}” → “⚙️ ${t('settings')}” → “💱 ${t('currencies')}”.`),L('اختار العملة الأساسية والتانية؛ السعر بيتحدّث يوميًا وتقدر تكتبه يدوي.','Pick your main and second currency; rates refresh daily and can be set manually.'),L('من أعلى الشاشة بدّل العرض بين العملتين بضغطة.','Use the switch at the top to flip the display between the two currencies.')]},
+{id:'theme',re:/ليلي|فاتح|دارك|ثيم|المظهر|\bdark\b|\blight\b|theme/,tab:'home',
+ ti:['الوضع الليلي / الفاتح','Dark / light mode'],
+ st:()=>[L('اضغط ☀️/🌙 في أعلى الشاشة للتبديل بضغطة.','Tap ☀️/🌙 at the top to switch instantly.'),L(`للتحكم الكامل (تلقائي / لون التطبيق): «${t('more')}» ← «⚙️ ${t('settings')}» ← «🎨 ${t('theme')}».`,`For full control (auto / accent colour): “${t('more')}” → “⚙️ ${t('settings')}” → “🎨 ${t('theme')}”.`)]},
+{id:'bak',re:/نسخه احتياطي|باك اب|backup|تصدير|export|\bcsv\b|استيراد|import|restore|استرجاع|اكسل|excel/,tab:'me',sub:'set',
+ ti:['نسخة احتياطية / تصدير / استيراد','Backup / export / import'],
+ st:()=>[L(`افتح «${t('more')}» ← «⚙️ ${t('settings')}» ← «💾 ${t('data')}».`,`Open “${t('more')}” → “⚙️ ${t('settings')}” → “💾 ${t('data')}”.`),L('«نسخة احتياطية» تنزّل ملف JSON ترجّعه بـ«استرجاع» حتى على موبايل تاني. «CSV» للإكسل.','“Backup” saves a JSON you can restore on another phone. “CSV” opens in Excel.'),L('لكشف حساب سلف PDF أو Excel: كارت «🤝 دفتر السلف» ← 📤.','For an IOU statement as PDF or Excel: the “🤝 IOU ledger” card → 📤.'),L('بياناتك على جهازك بس، فاعمل نسخة احتياطية من وقت للتاني.','Your data lives only on this device — back it up now and then.')]},
+{id:'pin',re:/رقم سري|\bpin\b|قفل|باسورد|\block\b|حمايه|password/,tab:'me',sub:'set',
+ ti:['قفل التطبيق برقم سري','Lock the app with a PIN'],
+ st:()=>[L(`افتح «${t('more')}» ← «⚙️ ${t('settings')}» ← «🔒 ${t('security')}».`,`Open “${t('more')}” → “⚙️ ${t('settings')}” → “🔒 ${t('security')}”.`),L('اضغط تعيين رقم سري واكتب 4 أرقام.','Tap set PIN and enter 4 digits.'),L('لو نسيته مفيش استرجاع من سيرفر (البيانات على جهازك) — اختاره بعناية.','If you forget it there is no server reset (data lives on your device) — choose carefully.')]},
+{id:'rep',re:/تقرير|تقارير|\breports?\b|analytics|تحليل|لوحه|dashboard|رسم/,tab:'dash',
+ ti:['التقارير واللوحات','Reports & dashboards'],
+ st:()=>[L(`تبويب «${t('dash')}» فيه الرسوم وصحتك المالية وأكبر الأماكن اللي بتصرف فيها وطرق الدفع.`,`The “${t('dash')}” tab has charts, your financial health, top merchants and payment methods.`),L(`للتقارير التفصيلية والمقارنة بالفترة السابقة: «${t('more')}» ← «📊 ${t('reports').split(' ')[0]}».`,`For detailed reports vs the previous period: “${t('more')}” → “📊 Reports”.`)]},
+{id:'edit',re:/(عدل|تعديل|امسح|مسح|حذف|احذف|\bedit\b|\bdelete\b|\bremove\b|undo)/,tab:'activity',
+ ti:['تعديل أو حذف عملية','Edit or delete a transaction'],
+ st:()=>[L(`افتح تبويب «${t('activity')}».`,`Open the “${t('activity')}” tab.`),L('اضغط على العملية للتعديل (المبلغ، التاريخ، التصنيف، طريقة الدفع) أو للحذف.','Tap a transaction to edit (amount, date, category, payment method) or delete it.'),L('أو اسحبها يمين/شمال للحذف السريع — وفي زر «تراجع» لو غلطت.','Or swipe it for a quick delete — an “Undo” button appears if you slip.')]},
+{id:'sms',re:/رساله|رسايل|\bsms\b/,tab:'home',open:()=>{openAdd();setTimeout(()=>{const b=document.querySelector('[data-act=smsp]');b&&b.click()},80)},
+ ti:['تسجيل مصروف من رسالة البنك','Log an expense from a bank SMS'],
+ st:()=>[L('اضغط ➕ ثم زر 💬.','Tap ➕ then the 💬 button.'),L('الصق رسالة البنك — هستخرج المبلغ والعملة والتاجر وطريقة الدفع تلقائي.','Paste the bank message — I extract the amount, currency, merchant and payment method.'),L('راجع الخانات واضغط حفظ. (القراءة التلقائية للرسائل مش متاحة في تطبيق ويب.)','Review and save. (Automatic SMS reading is not possible in a web app.)')]},
+{id:'ev',re:/رمضان|عيد|مناسب|\bevents?\b|ramadan|\beid\b/,tab:'plan',
+ ti:['ميزانية مناسبة (رمضان / عيد / سفر)','Event budget (Ramadan / Eid / trip)'],
+ st:()=>[L(`تبويب «${t('plan')}» ← كارت «🌙 ${t('events')}» ← «${t('newEvent')}».`,`“${t('plan')}” → “🌙 ${t('events')}” card → “${t('newEvent')}”.`),L('اختار من الجاهز (رمضان، العيد، سفر…) وحدّد الميزانية.','Pick a preset (Ramadan, Eid, trip…) and set a budget.'),L('وانت بتضيف مصروف اربطه بالمناسبة، وهتشوف الصرف مقابل الميزانية.','Tag expenses to the event to track spend vs budget.')]},
+{id:'circ',re:/جمعي|\bcircle|rotating|susu/,tab:'plan',
+ ti:['جمعية (ادخار دوري)','Savings circle (rotating)'],
+ st:()=>[L(`تبويب «${t('plan')}» ← كارت «👥 ${t('circles')}» ← «${t('newCircle')}».`,`“${t('plan')}” → “👥 ${t('circles')}” → “${t('newCircle')}”.`),L('اكتب القسط وعدد الأعضاء ودورك، وكل شهر اضغط «دفع قسط» وفي دورك «استلمت».','Enter the instalment, members and your turn; each month tap pay, and collect on your turn.')]},
+{id:'add',re:/مصروف|مصاريف|دخل|عمليه|expense|income|transaction|\brecord\b|\blog\b/,tab:'home',open:()=>openAdd(),
+ ti:['تسجيل مصروف أو دخل','Add an expense or income'],
+ st:()=>[L('اكتب في الخانة الكبيرة بالصفحة الرئيسية بالعربي أو الإنجليزي، مثال: «قهوة 25» أو «راتب 8000».','Type in the big box on Home, e.g. “coffee 25” or “salary 8000”.'),L('أو اضغط 🎙️ وقولها بصوتك، أو 📷 صوّر الإيصال، أو 💬 الصق رسالة البنك.','Or tap 🎙️ and say it, 📷 to scan a receipt, or 💬 to paste a bank SMS.'),L('راجع التصنيف وطريقة الدفع واضغط حفظ. تقدر تكتب أكتر من عملية في رسالة واحدة.','Check the category and payment method, then save. You can enter several items in one message.')]}];
+const GHOW=/ازاي|كيف|فين|اين|وين|اعمل|اضيف|اضافه|اسجل|اروح|طريقه|شرح|اشرح|وريني|علمني|عايز اعرف|عاوز اعرف|اعدل|امسح|احذف|\bhow\b|where|steps|tutorial|guide|set ?up|create|\bmake\b|can i|do i|comment|\bcomo\b|donde|nasil|nerede|کیسے|کہاں/;
+function guideFor(q){const k=bnorm(q);if(/\d/.test(k)||!GHOW.test(k))return null;
+  for(const g of GUIDES){if(g.re.test(k)&&!(g.id==='acct'&&/كشف|statement|سلف/.test(k)))return g}return null}
+function guideHtml(id){const g=GUIDES.find(x=>x.id===id);if(!g)return'';
+  return`<div class="bm b guide"><b>📍 ${esc(L(g.ti[0],g.ti[1]))}</b><ol>${g.st().map(s=>`<li>${esc(s)}</li>`).join('')}</ol><div class="pms"><button type="button" class="mini pri" data-act="guidego" data-v="${g.id}">👉 ${L('خدني هناك','Take me there')}</button></div></div>`}
+function guideList(){return`<div class="bm b guide"><b>${L('عايز شرح إيه؟ اختار 👇','What do you need help with? 👇')}</b><div class="pms">${GUIDES.map(g=>`<button type="button" class="mini" data-act="guideshow" data-v="${g.id}">${esc(L(g.ti[0],g.ti[1]))}</button>`).join('')}</div></div>`}
+function guideGo(id){const g=GUIDES.find(x=>x.id===id);if(!g)return;if(!matchMedia('(min-width:1100px)').matches)paneOpen(false);closeSheet();
+  ui.tab=g.tab||ui.tab;if(g.sub)ui.sub=g.sub;ui.limit=40;render();scrollTo(0,0);
+  setTimeout(()=>{if(g.open)g.open();else if(g.sec){const s=document.querySelector(g.sec);s&&s.scrollIntoView({behavior:'smooth',block:'start'})}},180)}
+function botRerender(){const c=$('#bchat');if(c){c.innerHTML=BOT.map(botMsg).join('');c.scrollTop=c.scrollHeight}}
+{const _k2=botAsk;botAsk=function(q){q=(q||'').trim();if(!q)return;const g=guideFor(q);
+  if(g){BOT.push(['u',q]);BOT.push(['g',g.id]);botRerender();return}
+  const n0=BOT.length;_k2(q);
+  if(GHOW.test(bnorm(q))&&!/\d/.test(q)&&BOT.slice(n0).some(m=>m[0]==='c')){BOT=BOT.slice(0,n0+1);BOT.push(['gl','']);botRerender()}}}
+document.addEventListener('click',e=>{const el=e.target.closest('[data-act=guidego],[data-act=guideshow]');if(!el)return;
+  if(el.dataset.act==='guidego')guideGo(el.dataset.v);else{BOT=BOT.filter(m=>m[0]!=='gl');BOT.push(['g',el.dataset.v]);botRerender()}});
 boot2();
 })();
 </script></body></html>
