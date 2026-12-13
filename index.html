@@ -236,6 +236,7 @@ body.bot-open #bottab{display:none}
 .cxhead{cursor:pointer}.cxi{display:inline-block;width:1em;margin-inline-end:6px;transition:transform .15s}.cxi::before{content:"▾";opacity:.7}
 .card.cx .cxi::before{content:"▸"}[dir=rtl] .card.cx .cxi::before{content:"◂"}
 .card.cx>*:not(.cxhead){display:none!important}.cxall{display:flex;gap:6px;justify-content:flex-end;margin:0 0 8px}
+.sortbar .daterng{width:100%}.sortbar .daterng input{width:100%}
 </style></head><body><div id="app"><header id="top"></header><div id="demo" hidden></div><main id="view"></main></div><nav id="nav"></nav><div id="toast" class="toast" hidden></div><dialog id="dlg"></dialog><div id="lock" hidden></div>
 <noscript>Cashly needs JavaScript. / كاشلي يحتاج تفعيل جافاسكربت.</noscript><script>(()=>{'use strict';
 /* ================= util ================= */
@@ -1556,7 +1557,10 @@ const SRT_KEY={tx:{d:x=>x.date+String(x.ts||0).padStart(15,'0'),a:x=>val(x,disp(
   ev:{a:v=>S.tx.filter(x=>x.ev===v.id&&x.type==='exp').reduce((s,x)=>s+val(x,disp()),0),n:v=>v.name},
   circ:{d:c=>c.start||'9999',a:c=>conv(c.amt*c.members,c.cur,disp()),n:c=>c.name},
   bud:{a:c=>(BSP||{})[c[0]]||0,n:c=>catName(c)}};
-function srt(sec,arr){const m=srtMode(sec);if(m==='def')return arr;const K=SRT_KEY[sec][m[0]];if(!K)return arr;const dir=(m==='dd'||m==='ad'||m==='nd')?-1:1;
+const RNG={};
+function dOf(sec,x){return sec==='rec'?(x.next||''):sec==='goal'?(x.date||''):sec==='circ'?(x.start||''):sec==='led'?new Date(x.last).toISOString().slice(0,10):''}
+function rngOf(sec,arr){const r=RNG[sec];if(!r||(!r.f&&!r.t))return arr;return arr.filter(x=>{const d=dOf(sec,x);return !d||((!r.f||d>=r.f)&&(!r.t||d<=r.t))})}
+function srt(sec,arr){arr=rngOf(sec,arr);const m=srtMode(sec);if(m==='def')return arr;const K=SRT_KEY[sec][m[0]];if(!K)return arr;const dir=(m==='dd'||m==='ad'||m==='nd')?-1:1;
   return arr.slice().sort((x,y)=>{const a=K(x),b=K(y);const c=typeof a==='number'?a-b:String(a).localeCompare(String(b),locale(),{numeric:true,sensitivity:'base'});return c*dir})}
 function totLine(sec,arr){const dc=disp(),m=v=>`<b class="num">${fmtN(v,2).replace(/\.00$/,'')}</b> <small>${sym(dc)}</small>`,chip=(l,v)=>`<span class="tchip">${l}: ${v}</span>`,n=arr.length;
   if(sec==='tx'){const E=arr.filter(x=>x.type==='exp'),I=arr.filter(x=>x.type==='inc'),e=sumV(E),i=sumV(I);return chip(L('العدد','Count'),'<b>'+n+'</b>')+chip(t('inc'),m(i))+chip(t('expense'),m(e))+chip(t('net'),m(r2(i-e)))}
@@ -1568,8 +1572,8 @@ function totLine(sec,arr){const dc=disp(),m=v=>`<b class="num">${fmtN(v,2).repla
   if(sec==='circ')return chip(L('العدد','Count'),'<b>'+n+'</b>')+chip(L('أقساط شهرية','Monthly instalments'),m(arr.reduce((s,c)=>s+conv(c.amt,c.cur,dc),0)));
   if(sec==='bud'){const sp=BSP||{},lim=arr.reduce((s,c)=>s+conv(+S.budget.cats[c[0]]||0,S.set.c1,dc),0),us=arr.reduce((s,c)=>s+(sp[c[0]]||0),0);return chip(L('مجموع الحدود','Total limits'),m(lim))+chip(L('المصروف','Spent'),m(us))+chip(L('المتبقي','Remaining'),m(lim-us))}
   return''}
-function sortBar(sec,arr){const cur=srtMode(sec),k=SRT_DEF[sec],opts=['def'].concat(k.includes('d')?['dd','da']:[],k.includes('a')?['ad','aa']:[],k.includes('n')?['na','nd']:[]);
-  return`<div class="sortbar"><label class="srt">⇅ <select data-srt="${sec}">${opts.map(o=>`<option value="${o}" ${o===cur?'selected':''}>${SRT_LBL[o]}</option>`).join('')}</select></label><div class="tots">${totLine(sec,arr)}</div></div>`}
+function sortBar(sec,arr0){const arr=rngOf(sec,arr0),R=RNG[sec]||{},dated=['rec','goal','circ','led'].includes(sec),cur=srtMode(sec),k=SRT_DEF[sec],opts=['def'].concat(k.includes('d')?['dd','da']:[],k.includes('a')?['ad','aa']:[],k.includes('n')?['na','nd']:[]);
+  return`<div class="sortbar"><label class="srt">⇅ <select data-srt="${sec}">${opts.map(o=>`<option value="${o}" ${o===cur?'selected':''}>${SRT_LBL[o]}</option>`).join('')}</select></label><div class="tots">${totLine(sec,arr)}</div>${dated?`<div class="two daterng"><label class="fl">${L('من تاريخ','From date')}<input type="date" data-rng="${sec}" data-w="f" value="${esc(R.f||'')}"></label><label class="fl">${L('إلى تاريخ','To date')}<input type="date" data-rng="${sec}" data-w="t" value="${esc(R.t||'')}"></label></div>${R.f||R.t?`<button class="mini" data-act="rngclr" data-sec="${sec}">✕ ${L('مسح فلتر التاريخ','Clear date filter')}</button>`:''}`:''}</div>`}
 document.addEventListener('change',e=>{const s=e.target.closest('select[data-srt]');if(!s)return;S.set.srt=S.set.srt||{};S.set.srt[s.dataset.srt]=s.value;save();rr()});
 /* activity: sort + totals of the filtered list */
 {const act0=V.activity;V.activity=()=>{const tx0=txs,tl0=txList;let cap=[];txs=()=>srt('tx',tx0().filter(x=>(!ui.dfrom||x.date>=ui.dfrom)&&(!ui.dto||x.date<=ui.dto)));txList=(a,l)=>{cap=a;const m=srtMode('tx');if(m==='dd'||m==='da')return tl0(a,l);return a.slice(0,l).map(txRow).join('')||`<p class="mut c">${t('noTx')}</p>`};
@@ -1601,8 +1605,11 @@ function exSecMap(){return[[t('budgets'),'bud'],[t('recurring'),'rec'],[t('goals
 function exSecApply(){const v=document.getElementById('view');if(!v)return;const M=exSecMap();
   v.querySelectorAll('.card').forEach(sec=>{const h=sec.querySelector('h2');if(!h||sec.querySelector('[data-act=exphub],[data-act=ledexport]'))return;const tx=h.textContent;const m=M.find(([l])=>tx.includes(l));if(!m)return;
     let head=h;while(head.parentElement&&head.parentElement!==sec)head=head.parentElement;const b=document.createElement('button');b.className='mini';b.type='button';b.dataset.act='exphub';b.dataset.pre=m[1];b.textContent='📤';b.setAttribute('aria-label',L('تصدير Excel / PDF','Export Excel / PDF'));
-    if(head===h){h.after(b)}else{const w=head.querySelector(':scope > span')||head;w.append(' ',b)}})}
+    if(head===h){h.after(b)}else{const f=head.querySelector(':scope > button, :scope > span');head.insertBefore(b,f)}})}
 {const o=new MutationObserver(()=>{if(window.__exs)return;window.__exs=1;try{exSecApply()}finally{setTimeout(()=>{window.__exs=0},0)}});const v=document.getElementById('view');if(v)o.observe(v,{childList:true})}
+
+document.addEventListener('change',e=>{const i=e.target.closest('input[data-rng]');if(!i)return;const s=i.dataset.rng;RNG[s]=RNG[s]||{};RNG[s][i.dataset.w]=i.value;rr()});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act=rngclr]');if(b){delete RNG[b.dataset.sec];rr()}});
 boot2();
 })();
 </script></body></html>
