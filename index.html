@@ -268,6 +268,7 @@ body.bot-open #bottab{display:none}
 
 .tbl .sub{display:none;font-size:11px;margin-top:2px}
 @media(max-width:640px){.tbl{min-width:0;font-size:12px}.tbl th,.tbl td{padding:8px 4px}.tbl .hm{display:none}.tbl .sub{display:block}.tbl .ix{width:22px}.tw{margin:8px -6px 4px}.tbl td small{font-size:10px}.tbl .mini{padding:4px 7px;font-size:11px}}
+.cmt .cmg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}.cmt .cmg>div{background:var(--card2,rgba(255,255,255,.05));border-radius:12px;padding:8px 6px;text-align:center}.cmt .cmg small{display:block;opacity:.75;font-size:11px;margin-bottom:2px}.cmt .cmg b{font-size:14px}.cmt .cmr{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid rgba(255,255,255,.07)}.cmt .cmr .tm{flex:1;min-width:0}.cmt .cmr .tm b,.cmt .cmr .tm small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cmt .cmr .am{text-align:end;white-space:nowrap}
 </style></head><body><div id="app"><header id="top"></header><div id="demo" hidden></div><main id="view"></main></div><nav id="nav"></nav><div id="toast" class="toast" hidden></div><dialog id="dlg"></dialog><div id="lock" hidden></div>
 <noscript>Cashly needs JavaScript. / كاشلي يحتاج تفعيل جافاسكربت.</noscript><script>(()=>{'use strict';
 /* ================= util ================= */
@@ -1867,6 +1868,22 @@ insights=function(){let out=_ins();try{const T=today(),dc=disp(),add=[];
 
 /* choosing a kind suggests its category */
 document.addEventListener('change',e=>{const s=e.target;if(!s||s.name!=='kind')return;const f=s.closest('form[data-form=rec]');if(!f)return;const d=kindDef(s.value),c=f.querySelector('[name=cat]');if(d&&c&&[...c.options].some(o=>o.value===d[3]))c.value=d[3]});
+
+/* ===== Commitments card on Home + Dashboard (bills, instalments, subscriptions…) ===== */
+function commitCard(){try{const recs=S.rec.filter(r=>r.on!==false&&r.next);if(!recs.length)return'';
+ const T=today(),rg=periodOf(0),dc=disp(),c1=S.set.c1,c2=S.set.c2,f2=v=>fmtN(v,2).replace(/\.00$/,''),
+  dual=v=>`<b class="num">${f2(conv(v,dc,c1))}</b> <small>${sym(c1)}</small>`+(c2&&c2!==c1&&S.rates&&S.rates[c2]?`<small class="x2 mut">≈ ${f2(conv(v,dc,c2))} ${sym(c2)}</small>`:''),
+  fm=r=>r.freq==='weekly'?52/12:1/(FMON[r.freq]||1);
+ let left=0,all=[];
+ recs.forEach(r=>{let d=r.next,n=0,cnt=r.left;while(d<=rg[1]&&n<60){if(d>=T)left+=conv(r.amt,r.cur,dc);d=stepDue(d,r.freq);n++;if(cnt!=null&&--cnt<=0)break}all.push(r)});
+ const mon=recs.reduce((s,r)=>s+conv(r.amt,r.cur,dc)*fm(r),0),yr=mon*12,inc=avgMonthly('inc',3),pc=inc>0?Math.round(mon/inc*100):null;
+ const next=recs.slice().sort((a,b)=>a.next.localeCompare(b.next)).slice(0,4);
+ const row=r=>{const c=catOf(r.cat),k=diff(r.next,T);return`<div class="cmr"><span class="ico" style="--c:${c[4]}">${c[1]}</span><span class="tm"><b>${esc(r.name)}</b><small>${esc(kindName(r.kind))} · ${k<0?L('متأخر','overdue'):k===0?L('النهارده','today'):L('بعد '+k+' يوم','in '+k+' days')}</small></span><span class="am">${f2(r.amt)} <small>${sym(r.cur)}</small>${r.cur!==c1&&c1&&S.rates&&S.rates[r.cur]?`<small class="x2 mut">≈ ${f2(conv(r.amt,r.cur,c1))} ${sym(c1)}</small>`:r.cur!==c2&&c2&&S.rates&&S.rates[c2]?`<small class="x2 mut">≈ ${f2(conv(r.amt,r.cur,c2))} ${sym(c2)}</small>`:''}</span></div>`};
+ return`<section class="card cmt"><h2>📌 ${L('الأقساط والفواتير','Instalments & bills')}</h2>
+ <div class="cmg"><div><small>${L('باقي هالفترة','Left this period')}</small>${dual(left)}</div><div><small>${L('شهرياً','Monthly')}</small>${dual(mon)}</div><div><small>${L('سنوياً','Yearly')}</small>${dual(yr)}</div></div>
+ ${pc!=null?`<p class="tip">${L(`الالتزامات الثابتة ≈ ${pc}% من متوسط دخلك الشهري`,`Fixed commitments ≈ ${pc}% of your average monthly income`)}</p>`:''}
+ ${next.map(row).join('')}<button class="mini wide" data-act="goto" data-v="plan" style="margin-top:8px">${L('عرض الكل في الخطة','See all in Plan')} ›</button></section>`}catch(e){return''}}
+['home','dash'].forEach(k=>{const o=V[k];if(!o)return;V[k]=function(){const h=o.apply(this,arguments),c=commitCard();if(!c)return h;const i=h.indexOf('</section>');return i<0?c+h:h.slice(0,i+10)+c+h.slice(i+10)}});
 boot2();
 })();
 </script></body></html>
