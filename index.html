@@ -91,10 +91,10 @@ summary{cursor:pointer;font-weight:700;margin-top:8px}input[type=range]{accent-c
 <div class="wrap" dir="rtl" lang="ar">
   <header class="row between">
     <div><h1>💰 مصاريفي</h1><div class="mut" id="status">جاري تحميل بياناتك…</div><div id="hello"></div></div>
-    <div class="row"><div class="seg" id="curseg" aria-label="عملة العرض"></div><button data-act="applock" id="lockbtn" hidden>🔒 قفل</button><button data-act="hide" id="hidebtn">👁️</button><button data-act="mode" id="modebtn">🌙</button><div class="pal"><button data-act="palette">🎨 لون الصفحة</button><div id="themepop" class="card" hidden></div></div></div>
+    <div class="row"><div class="seg" id="curseg" aria-label="عملة العرض"></div><button data-act="applock" id="lockbtn" hidden>🔒 قفل</button><button data-act="profiles" id="profbtn" hidden title="الأشخاص على الجهاز">👥</button><button data-act="hide" id="hidebtn">👁️</button><button data-act="mode" id="modebtn">🌙</button><div class="pal"><button data-act="palette">🎨 لون الصفحة</button><div id="themepop" class="card" hidden></div></div></div>
   </header>
   <div class="fx row between">
-    <label class="row">سعر التحويل: 1 <span id="rl1"></span> = <input id="rate" class="num" inputmode="decimal" placeholder="اكتب السعر"> <span id="rl2"></span></label>
+    <label class="row">سعر التحويل: 1 <span id="rl1"></span> = <input id="rate" class="num" inputmode="decimal" placeholder="اكتب السعر"> <span id="rl2"></span></label><span class="mut" id="rinfo"></span>
     <label class="row"><input type="checkbox" id="showeq"> أظهر المعادل بالعملة التانية</label>
     <div class="row"><input id="calc" class="num" inputmode="decimal" placeholder="حاسبة" aria-label="مبلغ للتحويل"><output id="calcout" class="mut"></output></div>
   </div>
@@ -106,7 +106,7 @@ summary{cursor:pointer;font-weight:700;margin-top:8px}input[type=range]{accent-c
 <dialog id="dlg"></dialog>
 <div class="toast" id="toast" hidden></div>
 <div id="tip" hidden></div>
-<div id="lock" hidden><form id="lockf" class="card" novalidate><h2>🔒 مصاريفي مقفولة</h2><label class="mut">اكتب الرقم السري<input id="lock-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8"></label><p class="bad" id="lock-err" role="alert"></p><button class="pri" style="width:100%">فتح</button><p><button type="button" class="mini" data-act="forgot">نسيت الرقم السري؟</button></p></form></div>
+<div id="lock" hidden><form id="lockf" class="card" novalidate><h2>🔒 مصاريفي مقفولة</h2><label class="mut">اكتب الرقم السري<input id="lock-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8"></label><p class="bad" id="lock-err" role="alert"></p><button class="pri" style="width:100%">فتح</button><p><button type="button" class="mini" data-act="forgot">نسيت الرقم السري؟</button> <button type="button" class="mini" data-act="profiles" id="lockprof" hidden>👥 تبديل الشخص</button></p></form></div>
 
 <script>
 (()=>{
@@ -327,7 +327,7 @@ function render(){
   wasLocked=locked;
   if(locked){$('#view').innerHTML='';$('#banner').innerHTML='';return}
   if(ae!==$('#rate'))$('#rate').value=s.rate>0?s.rate:'';
-  $('#showeq').checked=s.showEq;calc();
+  $('#showeq').checked=s.showEq;$('#rinfo').textContent=rateInfo();calc();
   $('#tabs').innerHTML=TABS.map(([k,v])=>`<button data-act="tab" data-v="${k}" aria-pressed="${ui.tab===k}">${v}</button>`).join('');
   let b='';
   if(demo)b+='<div class="note row between"><span>👀 دي أرقام تجريبية للتوضيح، مش بياناتك ومش بتتحفظ.</span><button data-act="demo">الخروج من التجربة</button></div>';
@@ -487,6 +487,9 @@ function extraClick(act,v,k){
   else if(act==='gdel'){const g=gx();if(g&&save('goals',{items:{[v]:null}}))toast('اتحذفت الخطة',()=>save('goals',{items:{[v]:g}}))}
   else if(act==='gsave')openDeposit(v);
   else if(act==='applock'){unlocked=false;render()}
+  else if(act==='ratenow'){pref({rateAuto:true});fetchRate(true)}
+  else if(act==='profiles')openProfiles();
+  else if(act==='useprof')useProf(v);
   else if(act==='smart')openSmart();
   else if(act==='sharesum')shareText(summaryText());
   else if(act==='printrep')window.print();
@@ -973,13 +976,44 @@ async function shareText(text){
 const sumBase=V.summary;
 V.summary=()=>sumBase()+`<section class="card row" style="margin-top:12px"><button class="pri" data-act="sharesum">📤 شارك الملخص</button>${STANDALONE?'<button data-act="printrep">🖨️ طباعة / PDF</button>':''}</section>`;
 
+/* ========== daily auto exchange rate + history ========== */
+let rateBusy=false;
+async function fetchRate(force){
+  const s=settings();if(s.single||rateBusy||demo)return;if(!force&&(s.rateAuto===false||s.rateAt===today()))return;
+  const a=C1(),b=C2();if(!a||!b||a===b)return;
+  rateBusy=true;try{
+    const r=await fetch('https://open.er-api.com/v6/latest/'+a,{cache:'no-store'}),j=await r.json(),v=j&&j.result==='success'&&j.rates&&Number(j.rates[b]);
+    if(!(v>0))throw 0;const n=Math.round(v*10000)/10000,d=today();
+    pref({rate:n,rateAt:d,rateAuto:true,rateHist:{[d]:n}});if(force)toast('✅ اتحدّث السعر: 1 '+cname(a)+' = '+n+' '+cname(b));
+  }catch(e){if(force)toast('تعذر تحديث السعر. تأكد من الإنترنت أو اكتب السعر بإيدك.')}finally{rateBusy=false}
+}
+function rateSoon(){let n=0;const t=setInterval(()=>{n++;if(ready&&!locked_()){clearInterval(t);fetchRate(false)}else if(n>40)clearInterval(t)},500)}
+const locked_=()=>{const s=settings();return !!(s.pin&&s.pin.hash)&&!unlocked};
+function rateInfo(){const s=settings();if(s.single)return'';const h=s.rateHist||{};
+  return s.rateAuto===false?'✍️ يدوي':s.rateAt?'🔄 تلقائي · '+s.rateAt:'🔄 تلقائي'}
+function rateHistHTML(){const s=settings();if(s.single)return'';const h=Object.entries(s.rateHist||{}).sort((a,b)=>b[0].localeCompare(a[0])).slice(0,60);
+  return`<section class="card" style="margin-bottom:12px"><h2>📈 تاريخ سعر الصرف</h2><label class="row"><input type="checkbox" id="rauto2" ${s.rateAuto===false?'':'checked'}> تحديث السعر تلقائي مرة كل يوم عند فتح التطبيق وفيه إنترنت</label><div class="row" style="margin:8px 0"><button type="button" data-act="ratenow">🔄 حدّث دلوقتي</button></div>
+  <p class="mut">كل مصروف جديد بيتسجل بسعر يومه ومتثبت عليه، فتغيّر السعر بعد كده مش بيغيّر مصاريف الأيام اللي فاتت. السعر من <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener">ExchangeRate-API</a> وهو سعر السوق العالمي، ممكن يختلف عن سعر البنك. تقدر تعدّل السعر بإيدك في أي وقت.</p>
+  ${h.length?`<table style="width:100%"><thead><tr><th style="text-align:start">اليوم</th><th style="text-align:start">1 ${esc(cname(C1()))} =</th></tr></thead><tbody>${h.map(([d,v])=>`<tr><td>${d}</td><td>${v} ${esc(cname(C2()))}</td></tr>`).join('')}</tbody></table>`:'<p class="mut">التاريخ هيبدأ يتسجل من أول تحديث ناجح.</p>'}</section>`}
+const privBase=V.privacy;V.privacy=()=>rateHistHTML()+privBase();
+/* ========== profiles on this device (standalone) ========== */
+function profData(){try{const p=JSON.parse(localStorage.getItem('masareef-profiles'));if(p&&p.list&&p.list.length)return p}catch(e){}return{active:'p1',list:[{id:'p1',name:'الملف الأساسي'}]}}
+function profSave(p){try{localStorage.setItem('masareef-profiles',JSON.stringify(p))}catch(e){toast('تعذر الحفظ على الجهاز')}}
+function openProfiles(){const p=profData();
+  show(`<form id="newprof" novalidate><h2>👥 الأشخاص على الجهاز</h2><p class="mut">كل شخص ليه بياناته المنفصلة وقفله بالرقم السري، ومحدش يشوف بيانات التاني.</p>
+  ${p.list.map(x=>`<div class="item"><div class="main"><strong>${esc(x.name)}</strong></div>${x.id===p.active?'<span class="good">✅ المفتوح</span>':`<button type="button" class="mini pri" data-act="useprof" data-v="${esc(x.id)}">فتح</button>`}</div>`).join('')}
+  <h3>＋ شخص جديد</h3><div class="row"><input id="np-name" maxlength="30" placeholder="اسم الشخص" autocomplete="off"><button class="pri">إضافة وفتح</button></div><p class="bad" id="np-err" role="alert"></p>
+  <button type="button" data-act="close">إغلاق</button></form>`)}
+function useProf(id){const p=profData();if(!p.list.some(x=>x.id===id))return;p.active=id;profSave(p);location.reload()}
+function newProf(){const n=($('#np-name').value||'').trim();if(!n)return $('#np-err').textContent='اكتب الاسم';const p=profData();if(p.list.some(x=>x.name===n))return $('#np-err').textContent='الاسم ده موجود';const id='u'+Date.now().toString(36);p.list.push({id,name:n});p.active=id;profSave(p);location.reload()}
 const spendBase=V.spend,instBase=V.inst,moneyBase=V.money;
 V.spend=()=>smartBar()+strip()+spendBase();
 V.inst=()=>instBase()+upcoming();
 V.money=()=>moneyBase()+goalsHTML();
 
 /* ---------- storage ---------- */
-const LS='masareef-v1';let col=null,known=new Set(),pending={},chains={},server={};
+const PROF=(()=>{if(!STANDALONE)return{key:'masareef-v1'};try{const p=JSON.parse(localStorage.getItem('masareef-profiles'));const a=p&&p.active;return{key:!a||a==='p1'?'masareef-v1':'masareef-v1-'+a}}catch(e){return{key:'masareef-v1'}}})();
+const LS=PROF.key;let col=null,known=new Set(),pending={},chains={},server={};
 const isObj=v=>v&&typeof v==='object'&&!Array.isArray(v);
 function merge(a,b){const o=Object.assign({},a);for(const[k,v]of Object.entries(b))o[k]=isObj(v)?merge(isObj(o[k])?o[k]:{},v):v;return o}
 function rebuild(){const o=Object.assign({},server);for(const[k,l]of Object.entries(pending))for(const p of l)o[k]=merge(o[k]||{},p);docs=o}
@@ -998,8 +1032,8 @@ function save(id,patch){
 }
 function local(){try{docs=JSON.parse(localStorage.getItem(LS))||{}}catch(e){docs={}}ready=true;$('#status').textContent='محفوظ على هذا الجهاز والمتصفح فقط. اعمل نسخة احتياطية.';render()}
 async function boot(){
-  render();
-  const c=window.claude;if(!c||!c.use){dl=dlShim();smInitLocal();initPWA();return local()}
+  render();rateSoon();
+  const c=window.claude;if(!c||!c.use){dl=dlShim();smInitLocal();initPWA();$('#profbtn').hidden=false;$('#lockprof').hidden=false;return local()}
   c.use('downloads').then(d=>{dl=d;render()});smInit();
   const[db,user]=await Promise.all([c.use('db'),c.use('user')]);
   const me=user?await user.id():null;
@@ -1145,6 +1179,7 @@ document.addEventListener('submit',e=>{e.preventDefault();
   if(e.target.id==='pinoff')pinOff();
   if(e.target.id==='wipe')submitWipe();
   if(e.target.id==='lockf')tryUnlock();
+  if(e.target.id==='newprof')newProf();
   if(e.target.id==='newcat'){const name=$('#nc-name').value.trim();if(name){const icon=$('#nc-icon').value.trim()||'🏷️';e.target.reset();document.activeElement.blur();pref({cats:{['u'+uid()]:{name,icon}}})}}
 });
 document.addEventListener('input',e=>{
@@ -1164,7 +1199,8 @@ document.addEventListener('change',async e=>{
   if(id==='d-goal'){const g=goalList().find(x=>x.id===t.value);if(g)$('#d-cur').value=g.cur;depositInfo()}
   if(id==='d-cur'||id==='d-date')depositInfo();
   if(id==='cutgoal'){ui.cutGoal=t.value;updateCalc()}
-  if(id==='rate'){const n=num(t.value);if(t.value&&!(n>0))return toast('سعر التغيير لازم يكون رقم أكبر من صفر');pref({rate:n})}
+  if(id==='rate'){const n=num(t.value);if(t.value&&!(n>0))return toast('سعر التغيير لازم يكون رقم أكبر من صفر');pref({rate:n,rateAuto:false})}
+  else if(id==='rauto2'){pref({rateAuto:t.checked});if(t.checked)fetchRate(true)}
   else if(id==='showeq')pref({showEq:t.checked});
   else if(id==='anchor'){if(isDate(t.value)){ui.anchor=t.value;render()}}
   else if(['from','to','a1','a2','b1','b2'].includes(id)){if(isDate(t.value)&&t.value>='2000'){ui[id]=t.value;ui.all=false;render()}}
