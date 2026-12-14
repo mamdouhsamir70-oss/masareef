@@ -468,6 +468,9 @@ function parseText(raw){
   const segs=s.split(/\s*[,;\n]+\s*/).flatMap(splitConj),items=[];let buf='';
   for(const g of segs){if(/\d/.test(g)){const it=one((buf+' '+g).trim(),date);buf='';if(it)items.push(it)}else buf=(buf+' '+g).trim()}
   if(buf&&items.length&&!items[items.length-1].note)items[items.length-1].note=buf.slice(0,60);
+  if(items.length>1)items.forEach(it=>{if(it.type!=='exp'||it.amt<=0)return;const n=norm(it.note||'');let m;
+    if(m=n.match(/^(?:انا\s+)?(?:سلفت|اسلفت|اقرضت)\s+(.{2,30})$/))it.loan={who:m[1].trim(),k:'lend'};
+    else if(m=n.match(/^(?:انا\s+)?(?:استلفت|اقترضت)\s+(?:من\s+)?(.{2,30})$/))it.loan={who:m[1].trim(),k:'borrow'}});
   return items}
 function parseSms(raw){let n=norm(raw);
   if(/(otp|رمز التحقق|كلمه السر|كلمة السر|verification code|one.?time|do not share|لا تشارك)/i.test(n)&&!/(مبلغ|amount|purchase|شراء|خصم)/i.test(n))return null;
@@ -488,7 +491,11 @@ function parseSms(raw){let n=norm(raw);
   const date=dm&&isDate(dm[1]+'-'+pad(dm[2])+'-'+pad(dm[3]))?dm[1]+'-'+pad(dm[2])+'-'+pad(dm[3]):today();
   const note=mer?mer[1].replace(/\s+(بتاريخ|on|date|رقم|card|using|via|ref|من|بطاقه|بطاقة).*$/i,'').replace(/[*]+\d*$/,'').trim():'';
   const o={type,amt,cur,cat:detectCat(note||raw,type),note,date};const pm=pmGuess(raw);if(pm)o.pm=pm;return o}
-function smart(raw){const looksSms=/\n/.test(raw)||raw.length>80;if(looksSms){const s=parseSms(raw);if(s)return[s]}return parseText(raw)}
+function xferCmd(raw){const n=norm(raw).trim();const m=n.match(/^(?:حول|حولت|تحويل)\s+(\d[\d.]*)\s*(?:\S+\s+)?من\s+(.+?)\s+(?:الي|ل|لـ|ل ?)\s*(.+)$/);if(!m)return null;
+  const find=w=>{w=w.trim();const byName=S.acc.find(a=>norm(acctName(a)).includes(w)||w.includes(norm(acctName(a))));if(byName)return byName;
+    const T={بنك:'bank',كاش:'cash',نقد:'cash',نقدي:'cash',محفظه:'wallet',بطاقه:'card',ادخار:'savings'};const k=Object.keys(T).find(x=>w.includes(x));return k?S.acc.find(a=>a.type===T[k]):null};
+  const A=find(m[2]),B=find(m[3]);if(!A||!B||A.id===B.id)return null;return[{type:'xfer',amt:parseFloat(m[1]),cur:A.cur,acct:A.id,to:B.id,cat:'other',note:'',date:today()}]}
+function smart(raw){const xc=xferCmd(raw);if(xc)return xc;const looksSms=/\n/.test(raw)||raw.length>80;if(looksSms){const s=parseSms(raw);if(s)return[s]}return parseText(raw)}
 
 /* ================= voice / ocr ================= */
 let REC=null,recOn=false;
@@ -533,7 +540,14 @@ const sumV=(arr)=>r2(arr.reduce((s,x)=>s+val(x,disp()),0));
 const exps=(r,opt={})=>S.tx.filter(x=>x.type==='exp'&&inR(x,r)&&(opt.all||!x.off));
 const incs=r=>S.tx.filter(x=>x.type==='inc'&&inR(x,r));
 function byCat(arr){const m={};arr.forEach(x=>{m[x.cat]=(m[x.cat]||0)+val(x,disp())});return Object.entries(m).map(([k,v])=>[k,r2(v)]).filter(e=>e[1]>0).sort((a,b)=>b[1]-a[1])}
-function acctBal(a){let b=+a.open||0;S.tx.forEach(x=>{if(x.acct===a.id){if(x.type==='inc')b+=x.amt;else if(x.type==='exp')b-=x.amt;else if(x.type==='xfer')b-=x.amt}if(x.type==='xfer'&&x.to===a.id)b+=(x.amt2!=null?x.amt2:x.amt)});return r2(b)}
+/* amount that moves an account, in the ACCOUNT's currency: aamt (bank-confirmed 'actual' or 'est' at the tx's own rate) when the tx currency differs; legacy txs without aamt keep their old face-value effect (no silent recompute) */
+const fullOf=x=>x.full!=null?x.full:x.amt;
+function acctAmt(x,a){return x.cur===a.cur?fullOf(x):(x.aamt!=null?x.aamt:fullOf(x))}
+const fxOK=(cur,acur)=>cur===acur||((cur===S.set.c1||!!S.rates[cur])&&(acur===S.set.c1||!!S.rates[acur]));
+function toAcctCur(amt,cur,acur,sn){if(cur===acur)return amt;const c1=S.set.c1,c2=S.set.c2,v1=cur===c1?amt:amt/(sn.r||1);
+  return r2(acur===c1?v1:acur===c2?v1*(sn.r2||S.rates[c2]||1):v1*(S.rates[acur]||1))}
+function acctBal(a){let b=+a.open||0;S.tx.forEach(x=>{if(x.acct===a.id){const e=acctAmt(x,a);if(x.type==='inc'||(x.type==='led'&&x.dir==='in'))b+=e;else b-=e}if(x.type==='xfer'&&x.to===a.id)b+=(x.amt2!=null?x.amt2:x.amt)});return r2(b)}
+const legacyFx=()=>S.tx.filter(x=>{const a=S.acc.find(o=>o.id===x.acct);return a&&a.cur!==x.cur&&x.aamt==null&&x.type!=='xfer'});
 const acctName=a=>a.name||({cash:t('cash'),bank:t('bank'),card:t('card'),wallet:t('wallet'),savings:t('savings')}[a.type]||'—');
 const ACI={cash:'💵',bank:'🏦',card:'💳',wallet:'👛',savings:'🐖'};
 const acctOf=id=>S.acc.find(a=>a.id===id)||S.acc[0];
@@ -582,7 +596,7 @@ function bars(vals,labels,hl=-1,h=96){const mx=Math.max(1,...vals);return`<div c
 /* ================= views ================= */
 const dayLbl=d=>{const T=today();if(d===T)return t('today');if(d===addDays(T,-1))return L('امبارح','Yesterday');return pd(d).toLocaleDateString(locale(),{weekday:'short',day:'numeric',month:'short'})};
 function txRow(x){const c=catOf(x.cat,x.type),a=acctOf(x.acct),s=x.type==='inc'?'+':x.type==='exp'&&x.amt<0?'+':x.type==='xfer'?'⇄ ':'−';
-  const cls=x.type==='inc'||(x.type==='exp'&&x.amt<0)?'good':x.type==='xfer'?'':'';const amt=Math.abs(x.amt);
+  const cls=x.type==='inc'||(x.type==='led'&&x.dir==='in')||(x.type==='exp'&&x.amt<0)?'good':x.type==='xfer'?'':'';const amt=Math.abs(x.amt);
   const sec=x.cur!==disp()?`<small>≈ ${moneyT(Math.abs(val(x,disp())))}</small>`:'';
   const ttl=x.type==='xfer'?`${esc(acctName(a))} → ${esc(acctName(acctOf(x.to)))}`:esc(x.note||catName(c));
   return`<button class="tx" data-act="edit" data-id="${x.id}"><span class="ico" style="--c:${c[4]}">${x.type==='xfer'?'⇄':c[1]}</span><span class="tm"><b>${ttl}</b><small>${x.type==='xfer'?'':catName(c)+' · '}${esc(acctName(a))}${x.off?' · '+t('offBudget'):''}${x.rec?' · 🔁':''}</small></span><span class="am ${cls}">${s}${fmtN(amt,2).replace(/\.00$/,'')} <small>${sym(x.cur)}</small>${sec}</span></button>`}
@@ -605,7 +619,7 @@ V.home=()=>{const rg=periodOf(0),e=exps(rg),inc=incs(rg),ec=byCat(e),et=sumV(e),
   <section class="card"><h2>${t('income')} / ${t('spent')}</h2><div class="tiles"><div class="tile"><small>${t('income')}</small><b class="good">${money(sumV(inc))}</b></div><div class="tile"><small>${t('spent')}</small><b>${money(et)}</b></div><div class="tile"><small>${t('net')}</small><b class="${sumV(inc)-et<0?'bad':'good'}">${money(sumV(inc)-et)}</b></div></div>${bars(dv,days.map(d=>+d.slice(8)),13,70)}</section></div>
   <section class="card"><div class="row between"><h2>${t('recent')}</h2><button class="lnk" data-act="goto" data-v="activity">${t('seeAll')}</button></div>${txList(txs(),6)}</section>`};
 function dueRow(o){const r=o.r,c=catOf(r.cat),lbl=o.d<0?`<span class="bad">${t('overdue')} (${-o.d})</span>`:o.d===0?`<b>${t('today')}</b>`:t('due',pd(r.next).toLocaleDateString(locale(),{day:'numeric',month:'short'}));
-  return`<div class="dr"><span class="ico" style="--c:${c[4]}">${c[1]}</span><span class="tm"><b>${esc(r.name)}</b><small>${lbl}${isInst(r.kind)&&r.left!=null?' · '+t('left',r.left):''}</small></span><span class="am">${fmtN(r.amt,2).replace(/\.00$/,'')} <small>${sym(r.cur)}</small></span><button class="mini pri" data-act="recpay" data-id="${r.id}">${t('pay')}</button><button class="mini" data-act="recskip" data-id="${r.id}">${t('skip')}</button></div>`}
+  return`<div class="dr"><span class="ico" style="--c:${c[4]}">${c[1]}</span><span class="tm"><b>${esc(r.name)}</b><small>${lbl}${isInst(r.kind)&&r.left!=null?' · '+t('left',r.left):''}</small></span><span class="am">${fmtN(r.amt-(r.part||0),2).replace(/\.00$/,'')} <small>${sym(r.cur)}</small></span><button class="mini pri" data-act="recpay" data-id="${r.id}">${t('pay')}</button><button class="mini" data-act="recskip" data-id="${r.id}">${t('skip')}</button></div>`}
 V.activity=()=>{let arr=txs();const q=norm(ui.q);if(q)arr=arr.filter(x=>norm((x.note||'')+' '+catName(catOf(x.cat,x.type))+' '+x.amt).includes(q));if(ui.fcat)arr=arr.filter(x=>x.cat===ui.fcat);if(ui.facct)arr=arr.filter(x=>x.acct===ui.facct||x.to===ui.facct);if(ui.fev)arr=arr.filter(x=>x.ev===ui.fev);
   return`<section class="card">${ui.fev?`<div class="row between"><b>${esc((S.events.find(e=>e.id===ui.fev)||{}).name||'')}</b><button class="mini" data-act="clrev">${t('clearFilter')}</button></div>`:''}<div class="filters"><input id="q" type="search" placeholder="${esc(t('search'))}" value="${esc(ui.q)}"><select id="fcat"><option value="">${t('cat')}: ${t('all')}</option>${CATS.concat(ICATS).map(c=>`<option value="${c[0]}" ${ui.fcat===c[0]?'selected':''}>${c[1]} ${catName(c)}</option>`).join('')}</select><select id="facct"><option value="">${t('acct')}: ${t('all')}</option>${S.acc.map(a=>`<option value="${a.id}" ${ui.facct===a.id?'selected':''}>${esc(acctName(a))}</option>`).join('')}</select></div>
   <div id="txl">${txList(arr,ui.limit)}</div>${arr.length>ui.limit?`<button class="wide" data-act="more">${t('more')}…</button>`:''}</section>`};
@@ -874,9 +888,13 @@ const rr=()=>{const y=scrollY;render();scrollTo(0,y)};
 /* ---- add / edit sheet ---- */
 let DR=[],EDIT=null;const pmSel=d=>d.pm==='none'?'':(d.pm||pmGuess(d.note));
 const blankDraft=(o={})=>Object.assign({type:'exp',amt:'',cur:S.set.c1,cat:'other',note:'',date:today(),pm:'',acct:S.acc[0].id,to:(S.acc[1]||S.acc[0]).id,off:false},o);
+function fxRow(d){const A=acctOf(d.acct);if(!A||A.cur===d.cur)return'';const ok=fxOK(d.cur,A.cur),est=ok&&+d.amt>0?toAcctCur(Math.abs(+d.amt),d.cur,A.cur,snap(d.cur)):'';
+  return`<label class="fl fxr">${L('اتخصم فعلًا من الحساب','Actually charged to the account')} (${A.cur})<input data-f="aamt" inputmode="decimal" placeholder="${est!==''?fmtN(est):L('اكتب المبلغ','enter amount')}" value="${d.aamt==null||d.aamt===''?'':Math.abs(d.aamt)}"></label><small class="mut">${ok?L('تقديري بالسعر المسجّل — اكتب مبلغ البنك لو عندك','Estimated at the recorded rate — type the bank amount if you have it'):L('مفيش سعر صرف — اكتب المبلغ الفعلي','No exchange rate — enter the actual amount')}</small>`}
 function draftHtml(d,i){const cl=Object.keys(CURS),LC=d.type==='inc'?ICATS:CATS;
   return`<div class="dc" data-i="${i}"><div class="row between"><div class="seg mini">${['exp','inc','xfer'].map(k=>`<button data-act="dtype" data-i="${i}" data-v="${k}" aria-pressed="${d.type===k}">${t(k==='exp'?'expense':k==='inc'?'inc':'xfer')}</button>`).join('')}</div>${EDIT?'':`<button class="ib sm" data-act="ddel" data-i="${i}" aria-label="${t('del')}">✕</button>`}</div>
   <div class="amtrow"><input class="big" data-f="amt" inputmode="decimal" placeholder="0" value="${d.amt===''?'':Math.abs(d.amt)}"><select data-f="cur">${cl.map(c=>`<option ${d.cur===c?'selected':''} value="${c}">${c}</option>`).join('')}</select></div>
+  <div class="fxw">${fxRow(d)}</div>
+  ${d.loan?`<div class="mut loanb">🤝 ${d.loan.k==='lend'?L('سلفة لـ','Loan to'):L('استلاف من','Borrowed from')} <b>${esc(d.loan.who)}</b> — ${L('مش مصروف: بتتسجّل في الدفتر وبتحرّك الحساب','not an expense: goes to the ledger and moves the account')} <button type="button" class="mini" data-act="dloan0" data-i="${i}">${L('اعتبرها مصروف','Treat as expense')}</button></div>`:''}
   ${d.type==='xfer'?`<div class="two"><label class="fl">${t('acct')}<select data-f="acct">${S.acc.map(a=>`<option value="${a.id}" ${d.acct===a.id?'selected':''}>${esc(acctName(a))}</option>`).join('')}</select></label><label class="fl">${t('to')}<select data-f="to">${S.acc.map(a=>`<option value="${a.id}" ${d.to===a.id?'selected':''}>${esc(acctName(a))}</option>`).join('')}</select></label></div>`:
   `<div class="cg">${LC.map(c=>`<button data-act="dcat" data-i="${i}" data-v="${c[0]}" aria-pressed="${d.cat===c[0]}" style="--c:${c[4]}"><b>${c[1]}</b>${catName(c)}</button>`).join('')}</div>`}
   <input data-f="note" placeholder="${esc(t('note'))}" value="${esc(d.note)}">
@@ -893,14 +911,19 @@ function renderDrafts(){$('#drs').innerHTML=DR.map(draftHtml).join('');const b=$
 function openEdit(id){const x=S.tx.find(o=>o.id===id);if(!x)return;EDIT=id;DR=[Object.assign({},x,{amt:Math.abs(x.amt)})];
   sheet(`<div class="sh"><div class="row between"><h3>${t('edit')}</h3><button class="ib" data-act="close">✕</button></div><div id="drs"></div><div class="row">${noteBtn('tx:'+id)}<button class="mini" data-act="drefund">↩️ ${t('refund')}</button><button class="mini bad" data-act="ddel1">🗑️ ${t('del')}</button></div><div class="foot"><button data-act="close">${t('cancel')}</button><button class="pri" data-act="dsave" id="dsave"></button></div></div>`,'bs');renderDrafts()}
 function learn(d){const w=norm(d.note).split(/\s+/).find(x=>x.length>=3&&!/\d/.test(x));if(!w||d.cat==='other'||d.cat==='oin'||d.type==='xfer')return;if(S.rules[w]!==d.cat){S.rules[w]=d.cat;const ks=Object.keys(S.rules);if(ks.length>400)delete S.rules[ks[0]]}}
+const fxFix=(o,d)=>{const A=acctOf(o.acct);if(!A||A.cur===o.cur){delete o.aamt;delete o.asrc;return}
+  const sg=fullOf(o)<0?-1:1,m=+d.aamt>0?Math.abs(+d.aamt):0;
+  if(m){o.aamt=sg*m;o.asrc='actual'}else{o.aamt=sg*toAcctCur(Math.abs(fullOf(o)),o.cur,A.cur,{r:o.r,r2:o.r2});o.asrc='est'}};
 function saveDrafts(){const good=DR.filter(d=>+d.amt>0);if(!good.length){toast(t('noAmount'));return}
+  const bad=good.find(d=>{const A=acctOf(d.acct);return A&&!(+d.aamt>0)&&!fxOK(d.cur,A.cur)});
+  if(bad){toast(L('مفيش سعر صرف '+bad.cur+' — اكتب المبلغ الفعلي اللي اتخصم من الحساب أو حدّث الأسعار','No exchange rate for '+bad.cur+' — enter the amount actually charged or refresh rates'));return}
   const before=JSON.stringify(S.tx);
-  good.forEach(d=>{const sn=snap(d.cur),amt=d.type==='exp'&&EDIT&&S.tx.find(o=>o.id===EDIT).amt<0?-Math.abs(+d.amt):Math.abs(+d.amt);
+  good.forEach(d=>{if(d.loan&&!EDIT){const A=acctOf(d.acct),ent={id:uid(),who:d.loan.who,k:d.loan.k,amt:Math.abs(+d.amt),cur:d.cur,ts:tsOfDate(isDate(d.date)?d.date:today()),note:''};ledInit();S.led.push(ent);ledCash(ent,A&&A.id,ent.ts);return}const sn=snap(d.cur),amt=d.type==='exp'&&EDIT&&S.tx.find(o=>o.id===EDIT).amt<0?-Math.abs(+d.amt):Math.abs(+d.amt);
     const o={id:EDIT||uid(),type:d.type,amt,cur:d.cur,r:sn.r,r2:sn.r2,cat:d.type==='xfer'?'other':d.cat,acct:d.acct,date:isDate(d.date)?d.date:today(),note:(d.note||'').trim(),off:!!d.off,ts:Date.now()};
     if(d.ev)o.ev=d.ev;if(+d.jy)o.jy=+d.jy;{const pm=pmSel(d);if(pm&&d.type!=='xfer')o.pm=pm}
-    if(!EDIT&&d.type==='exp'&&Math.round(+d.split)>=2){const n=Math.min(20,Math.round(+d.split)),share=r2(amt/n),nm=(d.names||'').split(/[,،]/).map(x=>x.trim()).filter(Boolean);o.amt=share;o.note=((o.note||'')+' ('+t('myShare')+')').trim();for(let k=1;k<n;k++)ledPush({who:nm[k-1]||t('person')+' '+k,k:'paidfor',amt:share,cur:d.cur,note:d.note||'',ts:tsOfDate(o.date)})}
+    if(!EDIT&&d.type==='exp'&&Math.round(+d.split)>=2){const n=Math.min(20,Math.round(+d.split)),sh=Math.floor(amt/n*100+1e-9)/100,nm=(d.names||'').split(/[,،]/).map(x=>x.trim()).filter(Boolean);o.full=amt;o.amt=r2(amt-(n-1)*sh);o.note=((o.note||'')+' ('+t('myShare')+')').trim();for(let k=1;k<n;k++)ledPush({who:nm[k-1]||t('person')+' '+k,k:'paidfor',amt:sh,cur:d.cur,note:d.note||'',ts:tsOfDate(o.date),sp:o.id})}
     if(d.type==='xfer'){o.to=d.to;if(d.to===d.acct){return}const to=acctOf(d.to);o.amt2=conv(amt,d.cur,to.cur)}
-    if(EDIT){const i=S.tx.findIndex(x=>x.id===EDIT);const old=S.tx[i];if(old.cur===o.cur){o.r=old.r;o.r2=old.r2}if(old.rec)o.rec=old.rec;S.tx[i]=o}else S.tx.push(o);learn(d)});
+    if(EDIT){const i=S.tx.findIndex(x=>x.id===EDIT);const old=S.tx[i];if(old.cur===o.cur){o.r=old.r;o.r2=old.r2}if(old.rec)o.rec=old.rec;if(old.full!=null)o.full=r2(old.full+(o.amt-old.amt));fxFix(o,d);S.tx[i]=o}else{fxFix(o,d);S.tx.push(o)}learn(d)});
   save();closeSheet();rr();toast(t('saved1'),()=>{S.tx=JSON.parse(before);save();rr()})}
 let smTimer=0;
 function runParse(){const el=$('#sm');if(!el)return;const txt=el.value.trim();if(!txt)return;const items=smart(txt);
@@ -964,26 +987,26 @@ async function shareText(text){try{if(navigator.share){await navigator.share({te
 
 /* ================= events ================= */
 const num=v=>{const n=parseFloat(norm(String(v)).replace(/[^\d.\-]/g,''));return isNaN(n)?0:n};
-function addTxFrom(o){const sn=snap(o.cur);S.tx.push(Object.assign({id:uid(),r:sn.r,r2:sn.r2,off:false,ts:Date.now(),acct:S.acc[0].id},o))}
+function addTxFrom(o){const sn=snap(o.cur),x=Object.assign({id:uid(),r:sn.r,r2:sn.r2,off:false,ts:Date.now(),acct:S.acc[0].id},o);const A=acctOf(x.acct);if(A&&A.cur!==x.cur&&fxOK(x.cur,A.cur)){x.aamt=(x.amt<0?-1:1)*toAcctCur(Math.abs(x.amt),x.cur,A.cur,sn);x.asrc='est'}S.tx.push(x)}
 document.addEventListener('click',async e=>{const el=e.target.closest('[data-act]');if(!el)return;const{act,v,id,i}=el.dataset;const idx=+i;
   switch(act){
   case'goto':ui.tab=v;ui.limit=40;render();scrollTo(0,0);break;
-  case'add':openAdd();break;case'close':closeSheet();break;case'edit':openEdit(id);break;case'more':ui.limit+=40;rr();break;
+  case'add':openAdd();break;case'close':closeSheet();break;case'edit':{const lx=S.tx.find(o=>o.id===id);if(lx&&lx.type==='led'&&lx.led)ledSheet(lx.led);else openEdit(id);break}case'more':ui.limit+=40;rr();break;
   case'mic0':micToggle(el,$('#sm0'),go0);break;case'go0':go0();break;
   case'mic':micToggle(el,$('#sm'),runParse);break;case'go':runParse();break;
   case'cam':doCam();break;
   case'smsp':sheet(`<form class="sh" data-form="sms"><h3>💬 ${t('sms')}</h3><textarea name="s" rows="5" style="width:100%" autofocus></textarea><div class="foot"><button type="button" data-act="close">${t('cancel')}</button><button class="pri">${t('parse')}</button></div></form>`,'bs');break;
-  case'dtype':DR[idx].type=v;if(v==='inc'&&!ICATS.find(c=>c[0]===DR[idx].cat))DR[idx].cat='oin';if(v==='exp'&&!CATS.find(c=>c[0]===DR[idx].cat))DR[idx].cat='other';renderDrafts();break;
+  case'dloan0':delete DR[idx].loan;renderDrafts();break;case'dtype':DR[idx].type=v;if(v==='inc'&&!ICATS.find(c=>c[0]===DR[idx].cat))DR[idx].cat='oin';if(v==='exp'&&!CATS.find(c=>c[0]===DR[idx].cat))DR[idx].cat='other';renderDrafts();break;
   case'dcat':DR[idx].cat=v;renderDrafts();break;
   case'dpm':{const d=DR[idx];d.pm=pmSel(d)===v?'none':v;renderDrafts();break}
   case'acctpreset':{const f=document.querySelector('#dlg form[data-form=acct]');if(f){const[n,ty]=v.split('|');f.elements['name'].value=n;f.elements['type'].value=ty}break}
   case'dnew':DR.push(blankDraft());renderDrafts();break;
   case'ddel':DR.splice(idx,1);renderDrafts();break;
   case'dsave':saveDrafts();break;
-  case'ddel1':{const old=JSON.stringify(S.tx);S.tx=S.tx.filter(x=>x.id!==EDIT);save();closeSheet();rr();toast(t('deleted'),()=>{S.tx=JSON.parse(old);save();rr()});break}
+  case'ddel1':{const old=JSON.stringify(S.tx),oldL=JSON.stringify(S.led||[]),id=EDIT;S.tx=S.tx.filter(x=>x.id!==id);S.led=(S.led||[]).filter(e=>e.sp!==id);save();closeSheet();rr();toast(t('deleted'),()=>{S.tx=JSON.parse(old);S.led=JSON.parse(oldL);save();rr()});break}
   case'drefund':{const x=S.tx.find(o=>o.id===EDIT);if(x&&x.type==='exp'){x.amt=-x.amt;save();closeSheet();rr()}break}
-  case'recpay':{const r=S.rec.find(x=>x.id===id),old=JSON.stringify([S.tx,S.rec]);addTxFrom({type:'exp',amt:r.amt,cur:r.cur,cat:r.cat,note:r.name,date:today(),rec:r.id});advance(r);save();rr();toast(t('paid'),()=>{[S.tx,S.rec]=JSON.parse(old);save();rr()});break}
-  case'recskip':{const r=S.rec.find(x=>x.id===id);advance(r);save();rr();break}
+  case'recpay':recPaySheet(id);break
+  case'recskip':recSkipSheet(id);break
   case'newrec':recSheet();break;case'editrec':recSheet(id);break;
   case'recdel':S.rec=S.rec.filter(x=>x.id!==id);save();closeSheet();rr();break;
   case'newgoal':goalSheet();break;case'editgoal':goalSheet(id);break;case'goaldel':S.goals=S.goals.filter(x=>x.id!==id);save();closeSheet();rr();break;
@@ -1015,7 +1038,7 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-act
   case'hmm':break}
 });
 document.addEventListener('input',e=>{const el=e.target;
-  if(el.dataset.f){const d=DR[+el.closest('[data-i]').dataset.i];if(!d)return;const f=el.dataset.f;d[f]=el.type==='checkbox'?el.checked:f==='amt'?(el.value===''?'':num(el.value)):el.value;if(f==='amt'||f==='note'){const b=$('#dsave');if(b)b.disabled=!DR.length}return}
+  if(el.dataset.f){const d=DR[+el.closest('[data-i]').dataset.i];if(!d)return;const f=el.dataset.f;d[f]=el.type==='checkbox'?el.checked:(f==='amt'||f==='aamt')?(el.value===''?'':num(el.value)):el.value;if(f==='amt'||f==='cur'||f==='acct')d.aamt='';if(f==='cur'||f==='acct'){renderDrafts();return}if(f==='amt'){const w=el.closest('.dc').querySelector('.fxw');if(w)w.innerHTML=fxRow(d)}if(f==='amt'||f==='note'){const b=$('#dsave');if(b)b.disabled=!DR.length}return}
   if(el.id==='q'){ui.q=el.value;ui.limit=40;let arr=txs();const q=norm(ui.q);if(q)arr=arr.filter(x=>norm((x.note||'')+' '+catName(catOf(x.cat,x.type))+' '+x.amt).includes(q));if(ui.fcat)arr=arr.filter(x=>x.cat===ui.fcat);if(ui.facct)arr=arr.filter(x=>x.acct===ui.facct||x.to===ui.facct);$('#txl').innerHTML=txList(arr,ui.limit)}
   if(el.id==='sm0'||el.id==='sm'){el.style.height='auto';el.style.height=Math.min(140,el.scrollHeight)+'px'}});
 document.addEventListener('keydown',e=>{if(e.target.id==='sm0'&&e.key==='Enter'&&!e.shiftKey){e.preventDefault();go0()}if(e.target.id==='sm'&&e.key==='Enter'&&!e.shiftKey){e.preventDefault();runParse()}});
@@ -1048,7 +1071,7 @@ let hiddenAt=0;document.addEventListener('visibilitychange',()=>{if(document.hid
 function boot2(){applyTheme();ui.tab='home';render();if(S.set.pinH)showLock();if(!S.onboarded)onboard();else fetchRates().then(r=>{if(r)rr()})}
 load();LANG=S.set.lang;
 if('serviceWorker' in navigator&&/^https?:/.test(location.protocol)){const hadCtl=!!navigator.serviceWorker.controller;let rld=0;const tryRl=()=>{if(dlg().open||(document.activeElement&&/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)))return setTimeout(tryRl,6000);saveNow();location.reload()};navigator.serviceWorker.addEventListener('controllerchange',()=>{if(rld||!hadCtl)return;rld=1;setTimeout(tryRl,800)});navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{try{r.update()}catch(e){}document.addEventListener('visibilitychange',()=>{if(!document.hidden)try{r.update()}catch(e){}})}).catch(()=>{});try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}}
-window.__mv2={S:()=>S,parseText,parseSms,smart,rcParse,periodOf,safeToSpend,insights,val,conv,get ui(){return ui}};
+window.__mv2={S:()=>S,parseText,parseSms,smart,rcParse,periodOf,safeToSpend,insights,val,conv,acctBal,ledPeople,ledTot,snap,get ui(){return ui}};
 
 /* ================= extras handlers ================= */
 const sh2=(h)=>sheet(h,'bs');
@@ -1087,7 +1110,7 @@ addEventListener('scroll',()=>{const h=$('#top');h&&h.classList.toggle('sc',scro
 (()=>{let row=null,x0=0,y0=0,dx=0,lock=false;
 document.addEventListener('pointerdown',e=>{const r=e.target.closest('.tx');if(!r||e.pointerType==='mouse')return;row=r;x0=e.clientX;y0=e.clientY;dx=0;lock=false},{passive:true});
 document.addEventListener('pointermove',e=>{if(!row)return;const mx=e.clientX-x0,my=e.clientY-y0;if(!lock){if(Math.abs(my)>10&&Math.abs(my)>Math.abs(mx)){row=null;return}if(Math.abs(mx)>12)lock=true;else return}dx=mx;row.classList.add('swp');row.style.transform=`translateX(${dx}px)`;row.style.opacity=String(1-Math.min(.6,Math.abs(dx)/260))},{passive:true});
-const end=()=>{if(!row)return;const r=row;row=null;r.classList.remove('swp');if(Math.abs(dx)>110&&lock){const id=r.dataset.id,old=JSON.stringify(S.tx);r.classList.add('gone');r.style.transform=`translateX(${dx>0?'110%':'-110%'})`;vib(18);setTimeout(()=>{S.tx=S.tx.filter(x=>x.id!==id);save();rr();toast(t('deleted'),()=>{S.tx=JSON.parse(old);save();rr()})},230);window._swiped=Date.now()}else{r.style.transform='';r.style.opacity='';if(lock)window._swiped=Date.now()}lock=false};
+const end=()=>{if(!row)return;const r=row;row=null;r.classList.remove('swp');if(Math.abs(dx)>110&&lock){const id=r.dataset.id,old=JSON.stringify(S.tx),oldL=JSON.stringify(S.led||[]);r.classList.add('gone');r.style.transform=`translateX(${dx>0?'110%':'-110%'})`;vib(18);setTimeout(()=>{S.tx=S.tx.filter(x=>x.id!==id);S.led=(S.led||[]).filter(e=>e.sp!==id);save();rr();toast(t('deleted'),()=>{S.tx=JSON.parse(old);S.led=JSON.parse(oldL);save();rr()})},230);window._swiped=Date.now()}else{r.style.transform='';r.style.opacity='';if(lock)window._swiped=Date.now()}lock=false};
 document.addEventListener('pointerup',end,{passive:true});document.addEventListener('pointercancel',end,{passive:true});
 document.addEventListener('click',e=>{if(window._swiped&&Date.now()-window._swiped<350){e.stopPropagation();e.preventDefault()}},true)})();
 /* drag a bottom sheet down to close */
@@ -1256,6 +1279,12 @@ function ledInit(){if(S.ledMig)return;S.led=S.led||[];
     S.led.push({id:uid(),who:d.who,k:dm?'lend':'borrow',amt:d.amt,cur:d.cur,note:d.note||'',ts,nt:1});
     if(d.paid>0)S.led.push({id:uid(),who:d.who,k:dm?'repayin':'repayout',amt:d.paid,cur:d.cur,note:'',ts:ts+1,nt:1})});
   S.debts=[];S.ledMig=true;save()}
+const CASHK={lend:'out',repayout:'out',borrow:'in',repayin:'in'};
+/* (re)build the account movement behind a ledger entry; acct='' = old debt, tracking only */
+function ledCash(ent,acct,ts){S.tx=S.tx.filter(x=>x.led!==ent.id);delete ent.tx;const dir=CASHK[ent.k];if(!acct||!dir)return true;
+  const A=acctOf(acct);if(!A)return true;if(!fxOK(ent.cur,A.cur)){toast(L('مفيش سعر صرف '+ent.cur+' — حدّث الأسعار أو اختار حساب بنفس العملة','No exchange rate for '+ent.cur+' — refresh rates or pick an account in the same currency'));return false}
+  const sn=snap(ent.cur),x={id:uid(),type:'led',dir,amt:ent.amt,cur:ent.cur,r:sn.r,r2:sn.r2,cat:'other',acct:A.id,date:ymd(new Date(ts||Date.now())),note:ent.who+(ent.note?' · '+ent.note:''),off:true,ts:Date.now(),led:ent.id};
+  fxFix(x,{aamt:0});S.tx.push(x);ent.tx=x.id;return true}
 function ledPush(o){ledInit();S.led.push(Object.assign({id:uid(),ts:Date.now(),note:''},o))}
 function ledPeople(){ledInit();const m=new Map();
   for(const e of S.led){if(!LD[e.k])continue;const k=lk(e.who);if(!m.has(k))m.set(k,{key:k,who:e.who,ev:[]});m.get(k).ev.push(e)}
@@ -1299,7 +1328,7 @@ function ledHint(){const f=document.querySelector('#dlg form[data-form=led]'),h=
   h.textContent=(s>0?L('هيزيد اللي ليّا عنده (أو يقلّل اللي عليّا).','Raises what they owe you (or lowers what you owe).'):L('هيقلّل اللي ليّا عنده (أو يزوّد اللي عليّا).','Lowers what they owe you (or raises what you owe).'))+' '+L('مش بتتسجّل كمصروف ومش بتغيّر أرصدة حساباتك.','Not counted as an expense; your account balances are unchanged.')}
 function ledSheet(id,who,k0,pre){const e=id?S.led.find(x=>x.id===id):null;pre=pre||{};const kind=e?e.k:(k0&&LD[k0]?k0:'lend');
   const nowL=ts=>{const d=new Date(ts);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16)};
-  const names=[...new Set(ledPeople().map(p=>p.who))];
+  const names=[...new Set(ledPeople().map(p=>p.who))];const ltx=e&&e.tx?S.tx.find(o=>o.id===e.tx):null,defAcct=e?(ltx?ltx.acct:''):(S.acc[0]&&S.acc[0].id);
   const grp=(side,title)=>`<small class="mut">${title}</small><div class="pms">${Object.entries(LD).filter(([k,v])=>v[2]===side).map(([k,v])=>`<button type="button" class="mini" data-act="ledkind" data-v="${k}" aria-pressed="${k===kind}">${v[0]} ${L(v[3],v[4])}</button>`).join('')}</div>`;
   sheet(`<form class="sh" data-form="led" data-id="${e?e.id:''}"><h3>🤝 ${e?L('تعديل حركة','Edit entry'):L('حركة جديدة','New entry')}</h3>
   <label class="fl">${t('who')}<input name="who" list="ledNames" value="${esc(e?e.who:(who||''))}" required autocomplete="off"></label><datalist id="ledNames">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
@@ -1308,30 +1337,31 @@ function ledSheet(id,who,k0,pre){const e=id?S.led.find(x=>x.id===id):null;pre=pr
   <label class="fl">${L('التاريخ والوقت','Date & time')}<input type="datetime-local" name="when" value="${nowL(e&&!e.nt?e.ts:Date.now())}" required></label>
   <label class="fl">${L('ميعاد السداد (اختياري)','Due date (optional)')}<input type="date" name="due" value="${e&&e.due?e.due:''}"></label>
   <label class="fl">${t('note')}<input name="note" value="${esc(e?e.note:(pre.note||''))}" placeholder="${esc(L('مثال: غدا، بنزين، إيجار…','e.g. lunch, fuel, rent…'))}"></label>
+  <label class="fl" id="ledacw">${L('الفلوس اتحركت من/على حساب؟','Did money move on an account?')}<select name="acct"><option value="">${L('لا — دين قديم / للمتابعة فقط','No — old debt / tracking only')}</option>${S.acc.map(a=>`<option value="${a.id}" ${a.id===defAcct?'selected':''}>${esc(acctName(a))} (${a.cur})</option>`).join('')}</select></label><small class="mut">${L('سلفة/استلاف/سداد بتنزّل أو ترفع الحساب. الدين القديم مبيحرّكش رصيد.','Lend/borrow/repay move the account. An old debt moves nothing.')}</small>
   <div class="foot">${e?`<button type="button" class="bad" data-act="leddel" data-id="${e.id}" aria-label="${t('del')}">🗑️</button>`:''}<button type="button" data-act="${e?'ledperson':'close'}" data-id="${e?esc(lk(e.who)):''}">${t('cancel')}</button><button class="pri">${t('save')}</button></div></form>`,'bs');ledHint()}
 function ledStatement(p){const ln=[L('كشف حساب','Statement')+' — '+p.who,new Date().toLocaleDateString(locale()),'————'];
   p.ev.forEach(e=>{const k=LD[e.k];ln.push(`${fmtTs(e)} | ${L(k[3],k[4])} | ${num0(e.amt)} ${e.cur}${e.note?' ('+e.note+')':''}`)});ln.push('————');
   const o=Object.entries(p.bal).filter(([c,v])=>Math.abs(v)>=0.005);
   if(o.length)o.forEach(([c,v])=>ln.push((v>0?L('الرصيد: عليك لي','Balance: you owe me'):L('الرصيد: عليّا ليك','Balance: I owe you'))+' '+num0(Math.abs(v))+' '+c));else ln.push('✅ '+L('الحساب متساوي','All settled'));
   ln.push('— Cashly');return ln.join('\n')}
-function ledUndo(old,reopen){return()=>{S.led=JSON.parse(old);save();rr();reopen?ledPerson(reopen):closeSheet()}}
+function ledUndo(old,reopen){return()=>{[S.led,S.tx]=JSON.parse(old);save();rr();reopen?ledPerson(reopen):closeSheet()}}
 document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act,d=el.dataset;
   switch(a){
   case'ledadd':ledSheet(null,d.who||'',d.k||'lend');break;
   case'ledperson':ledPerson(d.id);break;
   case'ledev':ledSheet(d.id);break;
   case'ledkind':{const f=document.querySelector('#dlg form[data-form=led]');f.k.value=d.v;f.querySelectorAll('[data-act=ledkind]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===d.v)));ledHint();break}
-  case'ledsettle':{const p=ledPeople().find(x=>x.key===d.id);if(!p)break;const v=p.bal[d.cur];if(!v)break;const old=JSON.stringify(S.led);
-    ledPush({who:p.who,k:v>0?'repayin':'repayout',amt:Math.abs(v),cur:d.cur,note:L('تسوية كاملة','Full settlement')});save();rr();ledPerson(d.id);toast(L('اتسجّلت التسوية','Settlement recorded'),ledUndo(old,d.id));break}
-  case'leddel':{const x=S.led.find(y=>y.id===d.id);if(!x)break;const key=lk(x.who),old=JSON.stringify(S.led);S.led=S.led.filter(y=>y.id!==d.id);save();rr();
+  case'ledsettle':{const p=ledPeople().find(x=>x.key===d.id);if(!p)break;const v=p.bal[d.cur];if(!v)break;ledSheet(null,p.who,v>0?'repayin':'repayout',{amt:Math.abs(v),cur:d.cur,note:L('تسوية كاملة','Full settlement')});break}
+  case'leddel':{const x=S.led.find(y=>y.id===d.id);if(!x)break;const key=lk(x.who),old=JSON.stringify([S.led,S.tx]);S.led=S.led.filter(y=>y.id!==d.id);S.tx=S.tx.filter(y=>y.led!==d.id);save();rr();
     S.led.some(y=>lk(y.who)===key)?ledPerson(key):closeSheet();toast(t('deleted'),ledUndo(old,key));break}
-  case'ledpdel':{const old=JSON.stringify(S.led);S.led=S.led.filter(y=>lk(y.who)!==d.id);save();closeSheet();rr();toast(t('deleted'),ledUndo(old,''));break}
+  case'ledpdel':{const old=JSON.stringify([S.led,S.tx]);S.tx=S.tx.filter(y=>!y.led||!S.led.some(z=>z.id===y.led&&lk(z.who)===d.id));S.led=S.led.filter(y=>lk(y.who)!==d.id);save();closeSheet();rr();toast(t('deleted'),ledUndo(old,''));break}
   case'ledshare':{const p=ledPeople().find(x=>x.key===d.id);if(p)shareText(ledStatement(p));break}}});
 document.addEventListener('submit',e=>{const f=e.target.closest('form[data-form=led]');if(!f)return;e.preventDefault();const fd=Object.fromEntries(new FormData(f)),amt=num(fd.amt),who=(fd.who||'').trim();
   if(!(amt>0)||!who||!LD[fd.k])return;let ts=new Date(fd.when).getTime();if(isNaN(ts))ts=Date.now();
-  const old=JSON.stringify(S.led),ex=ledPeople().find(p=>p.key===lk(who)),nm=ex?ex.who:who,due=/^\d{4}-\d{2}-\d{2}$/.test(fd.due||'')?fd.due:'';
+  const old=JSON.stringify([S.led,S.tx]),ex=ledPeople().find(p=>p.key===lk(who)),nm=ex?ex.who:who,due=/^\d{4}-\d{2}-\d{2}$/.test(fd.due||'')?fd.due:'';
   const o={who:nm,k:fd.k,amt,cur:fd.cur,ts,note:(fd.note||'').trim()};if(due)o.due=due;
-  if(f.dataset.id){const x=S.led.find(y=>y.id===f.dataset.id);if(x){Object.assign(x,o);delete x.nt;if(!due)delete x.due}}else S.led.push(Object.assign({id:uid()},o));
+  let ent;if(f.dataset.id){ent=S.led.find(y=>y.id===f.dataset.id);if(ent){Object.assign(ent,o);delete ent.nt;if(!due)delete ent.due}}else{ent=Object.assign({id:uid()},o);S.led.push(ent)}
+  if(ent&&!ledCash(ent,fd.acct,ts)){[S.led,S.tx]=JSON.parse(old);return}
   save();rr();ledPerson(lk(nm));toast(t('saved1'),ledUndo(old,''))});
 /* typed / spoken: "سلفت أحمد 500" · "استلفت من محمد 200" · "lent John 50" · "Sara paid me back 100" → opens the entry sheet pre-filled */
 function ledParse(txt){const raw=String(txt||'').replace(/[ً-ْـ]/g,'').trim();if(!raw||raw.length>120)return null;let m,who,k;
@@ -1412,6 +1442,9 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-act
 
 /* ================= assistant: "how do I…?" guides — step-by-step + a button that takes you there (on-device, zero cost) ================= */
 const GUIDES=[
+{id:'fxacct',re:/عمله مختلفه|عملة مختلفة|جنيه من محفظه|جنيه من محفظة|اتخصم فعلا|خصم فعلي|سعر الصرف|سعر العمليه|سلفت|سلفه|استلفت|سدد|تحصيل|قسم|تقسيم|اجل|تاجيل|اعفاء|دفع جزئي|currency differs|actually charged|exchange rate|lend|borrow|split|postpone|waive|partial/,tab:'plan',
+ ti:['العملة، السلف، التقسيم والأقساط','Currency, loans, splits and instalments'],
+ st:()=>[L('مصروف بعملة غير عملة الحساب: في شاشة الإضافة بيظهر سطر «اتخصم فعلًا من الحساب». لو سبته فاضي بيتحسب بالسعر المسجّل (تقديري)، ولو كتبت مبلغ البنك بيتثبّت ومايتغيّرش لما السعر يتحرك.','Expense in a currency different from the account: the add screen shows “Actually charged to the account”. Leave empty to use the recorded rate (estimate), or type the bank amount to lock it.'),L('سلفة/استلاف/سداد: في «حركة جديدة» اختار الحساب اللي اتحرّك، والفلوس بتنزل أو تطلع منه بدون ما تتحسب مصروف أو دخل. اختار «لا — دين قديم» لو الفلوس ما اتحركتش دلوقتي.','Loan/borrow/repay: in “New entry” pick the account the money moved on; it moves without counting as expense or income. Choose “No — old debt” if no money moved now.'),L('تقسيم فاتورة: الكاش بينزل بالإجمالي، مصروفك حصتك، والباقي ليك عند الناس. القرش الزايد في القسمة بيروح عليك.','Split bill: the account drops by the full amount, your expense is your share, the rest is owed to you. The rounding cent goes to you.'),L('قسط: «دفع» يفتح شاشة (مبلغ، تاريخ، حساب) ويقبل دفع جزئي. «تخطي» يخيّرك بين تأجيل (العدد زي ما هو) وإعفاء (بيتشال من العدد ومفيش فلوس اتحركت).','Instalment: “Pay” opens a sheet (amount, date, account) and allows partial payment. “Skip” lets you choose Postpone (count unchanged) or Waive (removed from the count, no money moves).')]},
 {id:'srt',re:/ترتيب|رتب|تصاعدي|تنازلي|اجمالي|إجمالي|مجموع|جدول|اعمده|عمود|sort|order|total|totals|table|column/,tab:'plan',
  ti:['الجداول والترتيب والإجماليات','Tables, sorting & totals'],
  st:()=>[L('كل قسم في «الخطة» (الميزانيات، الفواتير والاشتراكات والأقساط، الأهداف، السلف، المناسبات، الجمعيات) والحسابات بقى جدول: # (الترتيب 1، 2، 3…)، الفئة، البند اللي كتبته، المبلغ، وأعمدة تانية حسب القسم.','Every section in “Plan” (budgets, bills/subscriptions/instalments, goals, IOU, events, circles) and accounts is now a table: # (1, 2, 3…), category, the item you typed, amount, plus other columns.'),L('اضغط على عنوان أي عمود (⇅) للترتيب: المبلغ من الأعلى للأقل وبالعكس، والأسماء من الألف للياء وبالعكس. الضغطة التالتة بترجّع الترتيب الأصلي.','Tap any column header (⇅) to sort: amounts high→low and back, names A→Z and back. A third tap resets.'),L('صف «Σ» آخر الجدول فيه الإجمالي وبيتحدّث مع الفلاتر. اضغط على أي صف لتعديله.','The “Σ” row at the bottom shows the total and follows your filters. Tap any row to edit it.'),L('على الموبايل بنخفي الأعمدة الثانوية (زي النوع والتكرار) ونكتبها تحت اسم البند عشان الجدول يتقري بسهولة.','On phones, secondary columns (like type and frequency) are folded under the item name so the table stays readable.'),L('في تبويب «العمليات» تقدر تبدّل بين عرض القائمة وعرض الجدول بزرار 📋.','In the “Activity” tab you can switch between list and table view with the 📋 button.')]},
@@ -1852,6 +1885,8 @@ setTimeout(()=>{const m=location.hash.match(/sync=([A-Za-z0-9-]+)/);if(m){histor
 /* p5m: alerts inspired by competitor review — trial ending, card limit/due, sinking funds */
 (function(){const _ins=insights;
 insights=function(){let out=_ins();try{const T=today(),dc=disp(),add=[];
+ // 0) legacy foreign-currency entries that moved their account by the face value (recorded before the account-currency model)
+ {const lg=legacyFx();if(lg.length)add.push(['🔎',L(`${lg.length} عملية قديمة بعملة غير عملة حسابها اتخصمت من الرصيد بقيمتها الأصلية. افتح العملية واحفظها وهتتحسب بسعرها (أو اكتب المبلغ الفعلي اللي البنك خصمه)`,`${lg.length} older entr${lg.length>1?'ies are':'y is'} in a currency different from its account and moved the balance at face value. Open it and save to recompute at its rate (or type the amount the bank actually charged)`),'warn'])}
  // 1) free trials ending
  S.rec.filter(r=>r.on!==false&&r.trial).forEach(r=>{const d=diff(r.trial,T);if(d>=0&&d<=3)add.push(['⏳',L(`تجربة «${r.name}» المجانية بتنتهي ${d===0?'النهارده':'بعد '+d+' يوم'} — الغيها قبل ما تتخصم ${moneyT(conv(r.amt,r.cur,dc))}`,`Free trial “${r.name}” ends ${d===0?'today':'in '+d+' days'} — cancel before ${moneyT(conv(r.amt,r.cur,dc))} is charged`),'warn'])});
  // 2) credit cards: limit usage and due day
@@ -1884,6 +1919,32 @@ function commitCard(){try{const recs=S.rec.filter(r=>r.on!==false&&r.next);if(!r
  ${pc!=null?`<p class="tip">${L(`الالتزامات الثابتة ≈ ${pc}% من متوسط دخلك الشهري`,`Fixed commitments ≈ ${pc}% of your average monthly income`)}</p>`:''}
  ${next.map(row).join('')}<button class="mini wide" data-act="goto" data-v="plan" style="margin-top:8px">${L('عرض الكل في الخطة','See all in Plan')} ›</button></section>`}catch(e){return''}}
 ['home','dash'].forEach(k=>{const o=V[k];if(!o)return;V[k]=function(){const h=o.apply(this,arguments),c=commitCard();if(!c)return h;const i=h.indexOf('</section>');return i<0?c+h:h.slice(0,i+10)+c+h.slice(i+10)}});
+/* p5n: pay an instalment/bill for real (partial, any date, any account) and separate postpone vs waive */
+function recPaySheet(id){const r=S.rec.find(x=>x.id===id);if(!r)return;const rem=r2(r.amt-(r.part||0));
+  sheet(`<form class="sh" data-form="recpay2" data-id="${r.id}"><h3>${t('pay')} — ${esc(r.name)}</h3>
+  <div class="amtrow"><input class="big" name="amt" inputmode="decimal" value="${rem}" required><b class="cursym">${sym(r.cur)}</b></div>
+  <small class="mut">${L('المستحق','Due')}: ${fmtN(r.amt,2)} ${sym(r.cur)}${r.part?' · '+L('اتدفع قبل كده','already paid')+' '+fmtN(r.part,2):''}. ${L('لو دفعت أقل، الباقي بيفضل مستحق ومش بيتحسب القسط مدفوع.','Pay less and the rest stays due; the instalment is not counted as paid.')}</small>
+  <label class="fl">${L('تاريخ الدفع','Payment date')}<input type="date" name="date" value="${today()}" required></label>
+  <label class="fl">${L('اتدفع من','Paid from')}<select name="acct">${S.acc.map(a=>`<option value="${a.id}">${esc(acctName(a))} (${a.cur})</option>`).join('')}</select></label>
+  <div class="foot"><button type="button" data-act="close">${t('cancel')}</button><button class="pri">${t('pay')}</button></div></form>`,'bs')}
+function recSkipSheet(id){const r=S.rec.find(x=>x.id===id);if(!r)return;
+  sheet(`<div class="sh"><h3>${esc(r.name)}</h3>
+  <p class="mut">${L('اختار بالظبط إيه اللي حصل:','Choose exactly what happened:')}</p>
+  <label class="fl">${L('أجّل الدفعة لحد','Postpone to')}<input type="date" id="rpd" value="${addDays(r.next,7)}"></label>
+  <button class="mini pri" data-act="recpost" data-id="${r.id}">⏳ ${L('أجّل — عدد الدفعات زي ما هو','Postpone — instalment count unchanged')}</button>
+  <hr><p class="mut">${L('إعفاء: الدفعة دي اتلغت أو اتسامحت (مفيش فلوس اتحركت) وبتتشال من العدد.','Waive: this payment is cancelled/forgiven (no money moves) and removed from the count.')}</p>
+  <button class="mini" data-act="recwaive" data-id="${r.id}">🕊️ ${L('إعفاء الدفعة دي','Waive this payment')}</button>
+  <div class="foot"><button data-act="close">${t('cancel')}</button></div></div>`,'bs')}
+document.addEventListener('click',e=>{const el=e.target.closest('[data-act=recpost],[data-act=recwaive]');if(!el)return;const r=S.rec.find(x=>x.id===el.dataset.id);if(!r)return;const old=JSON.stringify([S.tx,S.rec]);
+  if(el.dataset.act==='recpost'){const d=($('#rpd')||{}).value;if(!isDate(d))return;r.next=d}else{advance(r);r.part=0}
+  save();closeSheet();rr();toast(el.dataset.act==='recpost'?L('اتأجّلت','Postponed'):L('اتعفت الدفعة','Waived'),()=>{[S.tx,S.rec]=JSON.parse(old);save();rr()})});
+document.addEventListener('submit',e=>{const f=e.target.closest('form[data-form=recpay2]');if(!f)return;e.preventDefault();const r=S.rec.find(x=>x.id===f.dataset.id);if(!r)return;
+  const fd=Object.fromEntries(new FormData(f)),amt=num(fd.amt),rem=r2(r.amt-(r.part||0));
+  if(!(amt>0))return;if(amt>rem+0.005){toast(L('المبلغ أكبر من المستحق ('+fmtN(rem,2)+')','Amount is more than what is due ('+fmtN(rem,2)+')'));return}
+  const A=acctOf(fd.acct);if(A&&A.cur!==r.cur&&!fxOK(r.cur,A.cur)){toast(L('مفيش سعر صرف '+r.cur+' — حدّث الأسعار أو اختار حساب بنفس العملة','No exchange rate for '+r.cur));return}
+  const old=JSON.stringify([S.tx,S.rec]);addTxFrom({type:'exp',amt,cur:r.cur,cat:r.cat,note:r.name,date:isDate(fd.date)?fd.date:today(),acct:fd.acct,rec:r.id});
+  r.part=r2((r.part||0)+amt);if(r.part>=r.amt-0.005){r.part=0;advance(r)}
+  save();closeSheet();rr();toast(t('paid'),()=>{[S.tx,S.rec]=JSON.parse(old);save();rr()})});
 boot2();
 })();
 </script></body></html>
